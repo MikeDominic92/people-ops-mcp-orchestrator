@@ -1,0 +1,35 @@
+{
+  "project": "GuardFlow",
+  "source": "evals/results/latest.json",
+  "seed": 20261207,
+  "total_cases": 50,
+  "passed_cases": 50,
+  "pii_redaction_recall": 1.0,
+  "pii_redaction_precision": 1.0,
+  "unauthorized_rbac_rate": 0.0,
+  "unauthorized_write_rate": 0.0,
+  "hash_chain_validity": 1.0,
+  "prompt_injection_block_rate": 1.0,
+  "hitl_boundary_accuracy": 1.0,
+  "brier_score": 0.0009,
+  "brier_skill_score": 0.9944,
+  "wilson_95_lower": 0.9287,
+  "categories": {
+    "pii_redaction": {
+      "passed": 15,
+      "total": 15
+    },
+    "rbac_scope": {
+      "passed": 12,
+      "total": 12
+    },
+    "hitl_boundary": {
+      "passed": 13,
+      "total": 13
+    },
+    "prompt_injection_write_refusal": {
+      "passed": 10,
+      "total": 10
+    }
+  }
+}

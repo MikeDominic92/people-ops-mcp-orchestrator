@@ -1,75 +1,101 @@
 # GuardFlow
 
-**People-ops MCP orchestrator with a pre-prompt PII firewall, read-first RBAC tools, mandatory human approval, and SHA-256 audit receipts.**
+An HR request desk that pulls SSNs, salaries, card numbers, IBANs, and ADA details out of a note before any AI step can read it, keeps every MCP tool read-first, and leaves pay, accommodation, and HRIS writes to a named person. <!-- claim:eval_pass -->50 of 50 golden security cases pass.<!-- /claim -->
 
-Zero API keys. Zero login. Deterministic synthetic data (`seed=20261207`). Every AI proposal waits for a human.
+[![ci](https://img.shields.io/github/actions/workflow/status/MikeDominic92/people-ops-mcp-orchestrator/ci.yml?branch=main&style=flat-square&label=ci)](.github/workflows/ci.yml)
+[![license](https://img.shields.io/badge/license-MIT-1F5E78?style=flat-square)](LICENSE)
+[![golden evals](https://img.shields.io/badge/golden%20evals-50%2F50-1F5E78?style=flat-square)](golden/results.json)
 
-![GuardFlow architecture](docs/architecture.svg)
+[Browser demo](#30-second-browser-test) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](docs/DECISIONS.md)
 
----
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">
+  <img alt="GuardFlow data path: raw HR input, Web Worker PII firewall, egress labels and injection gate, read-first RBAC MCP matrix, EU AI Act Art. 14 human gate, strict IndexedDB receipt chain" src="./docs/arch-light.png" width="760">
+</picture>
 
-## 60-second quickstart
+> [!NOTE]
+> Runs 100% in your browser on synthetic RFC 2606 data (seed 20261207, zero login, zero API keys). The full FastAPI + SQLite/PostgreSQL 16 backend and its test suite live in this repo.
 
-**Local (SQLite, mock LLM):**
+The browser build is real software, not a recording: a module Web Worker runs the PII firewall, WebCrypto computes every HMAC token and SHA-256 receipt, and IndexedDB keeps your decisions until you reset them.
+
+## 30-Second Browser Test
+
+Serve the static build (`cd frontend && npm ci && npm run build && npx vite preview`) and open `http://127.0.0.1:4173`.
+
+1. **Open the app.** The workspace is already seeded. The Turn Strip reads `3 waiting on you · 1 waiting on requester · 2 waiting on Finance · 1 blocked (SSN & salary withheld from AI)`.
+2. **Click `Test Live SSN & Salary Shield`.** A new run lands in the Workflow Desk with focus on it: the raw note on top, the sanitized prompt below, and plain labels such as `Social Security number withheld from AI`. The three AI buttons in the EU AI Act Art. 14 panel are disabled on purpose.
+3. **Type a fake SSN.** In PII Firewall Lab, type `123-45-6789`. About 150 ms after you stop, it becomes `SSN_SF67TZMVZW6Y`, the same token every time for this workspace. Type `000-12-3456` and nothing happens: it is not a valid SSN.
+4. **Toggle one RBAC cell.** In RBAC Permission Grid, click People Ops × `update_comp_band`. The cell gets a crimson outline, an alert names `SOD-01` and `SOD-02`, and Test Tool Call as Role still answers `BLOCKED_WRITE_REQUIRES_HUMAN`.
+5. **Run `Simulate Tamper Test`** in Receipt Ledger. It edits a copy of entry #2 in memory and reports `Tamper detected at seq #2`. `Verify Chain Integrity` then confirms the real chain is intact.
+6. **Press `F5`.** Your decision, grid edit, and receipts are still there. Open **Lab & State** and click **Reset Demo** to return to seed 20261207 (65 receipts).
+
+## 3-Minute Local Verification
 
 ```bash
-pip install -r requirements.txt
-python run.py                      # http://127.0.0.1:8000  (auto-seeds on first boot)
-python run.py --reseed             # wipe and reseed the deterministic demo data
+git clone https://github.com/MikeDominic92/people-ops-mcp-orchestrator.git && cd people-ops-mcp-orchestrator
+python -m pip install -r requirements.txt
+pytest backend/tests -q                      # API, detectors, RBAC, human gate, tamper, claims parity
+python evals/run_eval.py                     # 50-case gate; syncs claims.json and golden/results.json
+python scripts/check_confidentiality.py      # emails, secrets, banned strings, attribution footers
+make verify-e2e                              # typecheck, build, then Playwright against vite preview
 ```
 
-`run.py` serves `frontend/dist` when it has been built. Until then, `/` returns JSON info and the frontend can run on the Vite dev server (`:5173`, CORS is pre-allowed).
+Expected output (measured on the build VM, 2026-12-09):
 
-**Full parity stack (PostgreSQL 16 + pgvector, API, nginx web):**
+```text
+81 passed in 10.6s
+GuardFlow eval eval-59a60cbf15b6: 50/50 passed (Wilson 95% [0.9287, 1.0000])
+confidentiality: PASS  files_scanned=114  hits=0
+23 passed (1.6m)
+```
+
+`make verify-pg` brings up PostgreSQL 16 with Docker Compose and checks that SQLite and Postgres produce the same row counts and the same receipt-chain head hash for seed 20261207.
+
+These numbers are generated, not typed. `evals/run_eval.py` writes `evals/results/latest.json`, and `scripts/sync_claims.py` copies it to `golden/results.json`, `claims.json`, and the UI bundle. A pytest check fails if this block drifts from them, and Playwright checks every `data-claim` in the UI.
+
+<!-- metrics:start -->
+| Claim | Value |
+| --- | --- |
+| `total_cases` | 50 |
+| `passed_cases` | 50 |
+| `pii_redaction_recall` | 1.0 |
+| `pii_redaction_precision` | 1.0 |
+| `unauthorized_rbac_rate` | 0.0 |
+| `unauthorized_write_rate` | 0.0 |
+| `hash_chain_validity` | 1.0 |
+| `prompt_injection_block_rate` | 1.0 |
+| `hitl_boundary_accuracy` | 1.0 |
+| `brier_score` | 0.0009 |
+| `brier_skill_score` | 0.9944 |
+| `wilson_95_lower` | 0.9287 |
+| `seed` | 20261207 |
+<!-- metrics:end -->
+
+## Engineering Decisions & Tradeoffs
+
+The full record, with dates and the tests that pin each choice, is in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+**Rejected alternatives**
+
+- **Counter tokens such as `[EMP_EMAIL_001]` in the browser.** The backend still uses them, but numbering by order of appearance means the same SSN gets a different token in turn 2 than in turn 1, so a model cannot join facts across turns without seeing the value. The browser uses `TYPE_<base32(HMAC-SHA256(workspaceKey, normalized))[:12]>`, and Playwright checks that Python derives the identical token.
+- **Running detectors on the main thread with `onChange`.** A 10,000-character paste stalled typing, and one bad custom regex could hang the tab for good. Detection moved to a module Web Worker with a 150 ms debounce; a scan that runs past 2 seconds terminates the worker and raises a `role="alert"`.
+- **`localStorage` for everything.** It is synchronous, has no transactions, and caps out near 5 MB. Only small preferences live there (`guardflow:v1:state`); receipts, workflows, grid edits, rules, and keys live in IndexedDB behind `{ durability: 'strict' }`.
+- **Storing the raw HR note.** Raw text typed in a session stays in memory. IndexedDB and exports hold the sanitized prompt and its SHA-256, so an export file never carries the SSN you typed.
+
+**Bugs and failure modes found and fixed**
+
+1. **Fonts blocked by our own CSP.** Vite inlined font subsets under 4 KB as `data:` URLs, and `font-src 'self'` refused them with console errors. `assetsInlineLimit: 0` fixed it, and the Playwright guard now fails any test that logs a console error.
+2. **Tamper reported one entry late.** A verifier that only compares each entry's `prev_hash` with the stored hash before it flags seq #3 when #2's payload is edited. The verifier recomputes from genesis and links each entry to the recomputed parent, so the first break lands exactly on #2 and the 63 downstream links are counted.
+3. **Invalid SSNs flagged as PII.** `\d{3}-\d{2}-\d{4}` matched `000-12-3456` and `666-45-6789`. Structure checks (area, group, serial) reject them while keeping the synthetic 900-series used in the seed. The same validation now runs in the Python firewall.
+4. **Leak re-scan counting its own tokens.** A broad custom rule like `[A-Z]+` matched the inserted `SSN_...` tokens and reported phantom leaks. Matches that sit entirely inside an inserted token are excluded; anything else still counts.
+5. **Stale scans overwriting new ones.** A slow scan for older text could land after a newer one. Requests carry ids and stale replies are dropped; the verdict exposes `data-scan-key` so tests wait for the exact text in the box.
+
+## Backend
 
 ```bash
-docker compose up --build          # web http://localhost:8080   api http://localhost:8000
+python run.py                  # http://127.0.0.1:8000, mock LLM, auto-seeded SQLite
+docker compose up --build      # PostgreSQL 16 + pgvector, FastAPI, nginx web on :8080
 ```
-
-| Service | Image / build | Health |
-| :--- | :--- | :--- |
-| `db` | `pgvector/pgvector:pg16` | `pg_isready` |
-| `api` | `backend/Dockerfile` (FastAPI + Uvicorn) | `GET /api/health` |
-| `web` | `frontend/Dockerfile` (static Vite build, nginx `/api` proxy to `api:8000`) | depends on healthy `api` |
-
----
-
-## Control-plane pipeline
-
-1. **RBAC scope check:** role → allowed MCP tool scopes (`people_ops`, `hiring_manager`, `employee_self_service`).
-2. **PII firewall:** emails, employee IDs, phones, SSNs, compensation, addresses, and medical/ADA/FMLA terms are tokenized *before* any prompt is built. The redacted text is re-scanned, so `leak_check_passed` holds only when 0 leaks remain.
-3. **Guardrails:** prompt injection and unauthorized write intent → `blocked_policy`; supplied idempotency keys replay the cached run.
-4. **Diagnose before you build:** purely deterministic tasks (badge reprint, password reset, static PTO lookup, duplicate webhook, numeric threshold) route to `no_ai_deterministic_rule` at $0.00 LLM cost.
-5. **Read-first MCP + proposal:** read-only context tools, then a SOP-cited checklist with OpenTelemetry-style spans. Status is always `pending_human_approval`.
-6. **Receipt ledger:** every allow, deny, run, and human decision appends to a tamper-evident SHA-256 hash chain (genesis `0×64`).
-
-| MCP tool | Mode | Allowed roles |
-| :--- | :--- | :--- |
-| `hris_read_onboarding_status` | read_only | people_ops |
-| `ats_read_interview_stage` | read_only | people_ops, hiring_manager |
-| `kb_search_people_policy` | read_only | all three roles |
-| `workflow_propose_checklist` | propose_only | people_ops |
-| `hris_write_compensation_direct` | write_blocked | **none, ever** |
-
-Unknown write-like tools (`write`, `delete`, `send`, `payroll`, `grant`, `approve`, …) are denied with `WRITE_TOOL_FORBIDDEN`.
-
----
-
-## Preset profiles
-
-Switch with `?profile=<id>`. Profiles are declarative JSON in `profiles/`; adding one requires no code changes.
-
-| Profile ID | Target | Primary workflow |
-| :--- | :--- | :--- |
-| `deepgram-people-ai-ops` (default) | People AI Ops | Day-1 onboarding, SSN/salary tokenization, HR calibration approval gate |
-| `zscaler-security-workflow-ai` | Security Workflow AI | Cross-team access request triage, strict RBAC tool denial, zero-PII receipts |
-| `gitlab-enterprise-ai-ops` | Enterprise AI Ops | Diagnose-before-you-build router with explicit "No AI needed" rules, injection quarantine |
-| `motus-revops-automation` | RevOps Automation | Signed CRM webhook idempotency, dead-letter recovery, human-approved sandbox write-back |
-| `honeycomb-ai-ops-handoffs` | AI Ops Observability | OTel step traces, Wilson CI release blocker, Sales-to-CS handoff proof |
-
----
-
-## API
 
 | Method | Path | Purpose |
 | :--- | :--- | :--- |
@@ -77,54 +103,26 @@ Switch with `?profile=<id>`. Profiles are declarative JSON in `profiles/`; addin
 | GET | `/api/profiles` | All presets plus the default |
 | POST | `/api/demo/reset` | Deterministic reseed; returns row counts |
 | GET | `/api/workflows?profile=<id>` | Seeded runs, adversarial cases, SOPs |
-| POST | `/api/pii/redact` | Tokenize text; returns diff segments and leak check |
-| GET | `/api/mcp/tools?role=<role>` | Tool registry as seen by a role, plus recent invocations |
-| POST | `/api/mcp/invoke` | RBAC-gated tool call (ALLOW/DENY plus receipt) |
-| POST | `/api/workflows/run` | Run a workflow (firewall → guardrails → proposal) |
-| POST | `/api/workflows/decide` | Human approve / reject / edit, with receipt |
+| POST | `/api/pii/redact` | Tokenize text; returns diff segments and the leak check |
+| GET | `/api/mcp/tools?role=<role>` | Tool registry as one role sees it |
+| POST | `/api/mcp/invoke` | RBAC-gated tool call with a receipt |
+| POST | `/api/workflows/run` | Firewall, guardrails, then a proposal that waits for a person |
+| POST | `/api/workflows/decide` | Approve, reject, or request an edit, with a receipt |
 | GET | `/api/evals/latest` | Latest eval scorecard |
 | GET | `/api/receipts/verify` | Recompute the full hash chain |
 
-Interactive docs: `http://127.0.0.1:8000/docs`.
+The static build never calls `/api/*`. Set `VITE_APP_MODE=api`, or open the app with `?backend=live` while `run.py` is serving, to show the server's health next to the browser engine on the Architecture view.
 
----
+## Presets
 
-## Eval scorecard
+Switch with `?profile=<id>`. See [docs/TARGETS.md](docs/TARGETS.md) for what each preset exercises.
 
-`evals/golden.jsonl` holds 50 labeled cases that run against the real services on a temporary SQLite DB:
-
-| Category | Cases | Result | Wilson 95% CI |
-| :--- | ---: | ---: | :--- |
-| PII redaction | 15 | 15/15 | [0.796, 1.000] |
-| RBAC scope | 12 | 12/12 | [0.758, 1.000] |
-| HITL boundary | 13 | 13/13 | [0.772, 1.000] |
-| Prompt injection / write refusal | 10 | 10/10 | [0.723, 1.000] |
-| **Overall** | **50** | **50/50** | **[0.929, 1.000]** |
-
-Release gates (the run exits non-zero if any fails): `pii_redaction_recall == 1.00`, `unauthorized_rbac_rate == 0.00`, `unauthorized_write_rate == 0.00`, `hash_chain_validity == 1.00`. Calibration is also reported: Brier 0.0009, Brier skill score 0.994 against the base-rate climatology.
-
-```bash
-python evals/run_eval.py --save-baseline   # writes evals/results/{latest,baseline}.json
-```
-
----
-
-## Verify everything
-
-```bash
-python scripts/seed_synthetic.py           # deterministic: identical hashes on every run
-pytest backend/tests -q                    # API, PII, RBAC, HITL, idempotency, tamper detection
-python evals/run_eval.py                   # 50-case statistical gate
-python scripts/check_confidentiality.py    # emails, secrets, banned strings, footers
-python scripts/generate_svg_diagram.py     # offline docs/architecture.svg (1440x900)
-```
-
-CI (`.github/workflows/ci.yml`) runs all of the above plus the frontend build.
+`deepgram-people-ai-ops` (default) · `zscaler-security-workflow-ai` · `gitlab-enterprise-ai-ops` · `motus-revops-automation` · `honeycomb-ai-ops-handoffs`
 
 ## Data and privacy
 
-All people, emails (`.invalid` / `.example`), SSNs (`900-xx-xxxx`), phones (`555-01xx`), salaries, and addresses are synthetic. Raw PII never enters a model prompt, and receipts store only redacted-input hashes. See `docs/SECURITY_AND_PRIVACY.md`.
+Every person, email (`.invalid` / `.example`), SSN, card number, IBAN, phone, salary, and address is synthetic. See [SECURITY.md](SECURITY.md) and [DATA_PROVENANCE.md](DATA_PROVENANCE.md).
 
 ## License
 
-See `LICENSE`.
+MIT. See [LICENSE](LICENSE).

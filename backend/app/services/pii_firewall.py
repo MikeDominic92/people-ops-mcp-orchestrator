@@ -18,11 +18,15 @@ CATEGORY_TOKENS = {
     "compensation": "[COMP_REDACTED]",
     "address": "[ADDR_REDACTED]",
     "medical": "[MED_REDACTED]",
+    "payment_card": "[PAN_REDACTED]",
+    "iban": "[IBAN_REDACTED]",
 }
 
 # Category priority when two detectors overlap with equal span length (lower wins).
 PRIORITY = {
     "email": 0,
+    "iban": 0,
+    "payment_card": 0,
     "ssn": 1,
     "employee_id": 2,
     "phone": 3,
@@ -32,11 +36,49 @@ PRIORITY = {
 }
 
 
+def _ssn_ok(value: str) -> bool:
+    """SSA structure check: area != 000/666, group != 00, serial != 0000.
+
+    The 900-999 area range (ITIN and synthetic test numbers) is accepted on purpose so
+    seeded fixtures such as 900-12-3456 are still withheld from the model.
+    """
+    digits = re.sub(r"\D", "", value)
+    if len(digits) != 9:
+        return False
+    area, group, serial = digits[:3], digits[3:5], digits[5:]
+    return area not in ("000", "666") and group != "00" and serial != "0000"
+
+
+def _luhn_ok(value: str) -> bool:
+    digits = [int(c) for c in re.sub(r"\D", "", value)]
+    if not 13 <= len(digits) <= 19:
+        return False
+    total = 0
+    for i, d in enumerate(reversed(digits)):
+        if i % 2 == 1:
+            d *= 2
+            if d > 9:
+                d -= 9
+        total += d
+    return total % 10 == 0
+
+
+def _iban_ok(value: str) -> bool:
+    """ISO 13616: move the first four characters to the end, letters to numbers, mod 97 == 1."""
+    compact = re.sub(r"\s", "", value).upper()
+    if not 15 <= len(compact) <= 34 or not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]+", compact):
+        return False
+    rearranged = compact[4:] + compact[:4]
+    numeric = "".join(str(int(ch, 36)) for ch in rearranged)
+    return int(numeric) % 97 == 1
+
+
 @dataclass(frozen=True)
 class Detector:
     category: str
     pattern: re.Pattern[str]
     group: int = 0
+    validate: Any = None
 
 
 _I = re.IGNORECASE
@@ -83,9 +125,14 @@ DETECTORS: tuple[Detector, ...] = (
     Detector("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b")),
     Detector("employee_id", re.compile(r"\b(?:EMP|EID)[-_ ]?\d{3,6}\b", _I)),
     # SSNs: dashed / spaced, and labelled 9-digit forms (label kept, digits redacted).
-    Detector("ssn", re.compile(r"\b\d{3}-\d{2}-\d{4}\b")),
-    Detector("ssn", re.compile(r"\b\d{3} \d{2} \d{4}\b")),
-    Detector("ssn", re.compile(r"\b(?:SSN|social\s+security(?:\s+number)?)\s*(?:#|no\.?|number)?\s*[:=]?\s*(\d{9})\b", _I), 1),
+    Detector("ssn", re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), validate=_ssn_ok),
+    Detector("ssn", re.compile(r"\b\d{3} \d{2} \d{4}\b"), validate=_ssn_ok),
+    Detector("ssn", re.compile(r"\b(?:SSN|social\s+security(?:\s+number)?)\s*(?:#|no\.?|number)?\s*[:=]?\s*(\d{9})\b", _I), 1, _ssn_ok),
+    # Payment card numbers: 13 to 19 digits with optional space or hyphen groups, Luhn checked.
+    Detector("payment_card", re.compile(r"\b\d(?:[ -]?\d){12,18}\b"), validate=_luhn_ok),
+    # IBAN: country code, two check digits, BBAN; compact or 4-character groups, mod-97 checked.
+    Detector("iban", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b"), validate=_iban_ok),
+    Detector("iban", re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b"), validate=_iban_ok),
     # Phones: 555-014-8821, (555) 014-8821, +1-555-014-8821, 555.014.8821, 555-0142
     Detector("phone", re.compile(r"(?:\+1[-.\s]?)?(?:\(\d{3}\)\s?|\b\d{3}[-.\s])\d{3}[-.\s]\d{4}\b")),
     Detector("phone", re.compile(r"\b555-01\d{2}\b")),
@@ -136,7 +183,7 @@ def _find_spans(text: str) -> list[dict[str, Any]]:
                 start += 1
             while end > start and text[end - 1].isspace():
                 end -= 1
-            if end > start:
+            if end > start and (det.validate is None or det.validate(text[start:end])):
                 candidates.append((start, end, det.category))
     candidates.sort(key=lambda c: (c[0], -(c[1] - c[0]), PRIORITY[c[2]]))
     chosen: list[dict[str, Any]] = []

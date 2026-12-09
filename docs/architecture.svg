@@ -1,178 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900" role="img" aria-labelledby="gf-title gf-desc">
-<title id="gf-title">GuardFlow control plane architecture</title>
-<desc id="gf-desc">Six-stage governed pipeline: intake, read-first MCP and RBAC gate, deterministic PII firewall, governed workflow with OpenTelemetry, mandatory human gate, SHA-256 receipt ledger; with RBAC matrix, AI versus human boundary, receipt chain preview, and verified eval metrics.</desc>
-<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#00676a"/></marker></defs>
-<rect x="0" y="0" width="1440" height="900" rx="0" fill="#f9f6f2"/>
-<text x="48" y="60" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#12181f" text-anchor="start" letter-spacing="-0.5">GuardFlow</text>
-<text x="48" y="94" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="400" fill="#454c56" text-anchor="start">Internal Ops AI Control Plane · PII firewall before every prompt · read-first MCP + strict RBAC · mandatory human gate</text>
-<rect x="1251.6" y="50" width="140.4" height="20" rx="10" fill="#dcf4e1"/>
-<text x="1321.8" y="64" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" fill="#005420" text-anchor="middle">50/50 EVALS PASS</text>
-<rect x="1064.1999999999998" y="50" width="177.4" height="20" rx="10" fill="#ebf2f2"/>
-<text x="1152.8999999999999" y="64" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" fill="#454c56" text-anchor="middle">ZERO KEYS · MOCK MODE</text>
-<rect x="935.9999999999998" y="50" width="118.2" height="20" rx="10" fill="#ebf2f2"/>
-<text x="995.0999999999998" y="64" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" fill="#454c56" text-anchor="middle">SEED 20261207</text>
-<line x1="48" y1="116" x2="1392" y2="116" stroke="#d2d6dc" stroke-width="1"/>
-<text x="48" y="150" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#596068" text-anchor="start" letter-spacing="1.2">CONTROL PLANE PIPELINE</text>
-<rect x="48" y="164" width="204" height="128" rx="10" fill="#fffefd" stroke="#a7adb5" stroke-width="1"/>
-<rect x="48" y="164" width="204" height="4" rx="2" fill="#a7adb5"/>
-<text x="64" y="196" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="700" fill="#00676a" text-anchor="start">01</text>
-<text x="64" y="220" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#12181f" text-anchor="start">Scenario Intake</text>
-<text x="64" y="244" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">5 presets · 3 RBAC roles</text>
-<text x="64" y="274" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#596068" text-anchor="start">POST /api/workflows/run</text>
-<line x1="255" y1="228.0" x2="273" y2="228.0" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="276" y="164" width="204" height="128" rx="10" fill="#fffefd" stroke="#00676a" stroke-width="1.5"/>
-<rect x="276" y="164" width="204" height="4" rx="2" fill="#00676a"/>
-<text x="292" y="196" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="700" fill="#00676a" text-anchor="start">02</text>
-<text x="292" y="220" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#12181f" text-anchor="start">Read-First MCP Gate</text>
-<text x="292" y="244" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">0.00 unauthorized RBAC</text>
-<text x="292" y="274" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#596068" text-anchor="start">POST /api/mcp/invoke</text>
-<line x1="483" y1="228.0" x2="501" y2="228.0" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="504" y="164" width="204" height="128" rx="10" fill="#fffefd" stroke="#00676a" stroke-width="1.5"/>
-<rect x="504" y="164" width="204" height="4" rx="2" fill="#00676a"/>
-<text x="520" y="196" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="700" fill="#00676a" text-anchor="start">03</text>
-<text x="520" y="220" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#12181f" text-anchor="start">PII Firewall</text>
-<text x="520" y="244" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">1.00 recall · 0 leaks</text>
-<text x="520" y="274" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#596068" text-anchor="start">POST /api/pii/redact</text>
-<line x1="711" y1="228.0" x2="729" y2="228.0" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="732" y="164" width="204" height="128" rx="10" fill="#fffefd" stroke="#a7adb5" stroke-width="1"/>
-<rect x="732" y="164" width="204" height="4" rx="2" fill="#a7adb5"/>
-<text x="748" y="196" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="700" fill="#00676a" text-anchor="start">04</text>
-<text x="748" y="220" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#12181f" text-anchor="start">Governed Workflow</text>
-<text x="748" y="244" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">No-AI router · injection shield</text>
-<text x="748" y="274" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#596068" text-anchor="start">OTel spans per step</text>
-<line x1="939" y1="228.0" x2="957" y2="228.0" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="960" y="164" width="204" height="128" rx="10" fill="#fffefd" stroke="#00676a" stroke-width="1.5"/>
-<rect x="960" y="164" width="204" height="4" rx="2" fill="#00676a"/>
-<text x="976" y="196" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="700" fill="#00676a" text-anchor="start">05</text>
-<text x="976" y="220" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#12181f" text-anchor="start">Human Gate</text>
-<text x="976" y="244" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">0.00 autonomous writes</text>
-<text x="976" y="274" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#596068" text-anchor="start">POST /api/workflows/decide</text>
-<line x1="1167" y1="228.0" x2="1185" y2="228.0" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="1188" y="164" width="204" height="128" rx="10" fill="#fffefd" stroke="#a7adb5" stroke-width="1"/>
-<rect x="1188" y="164" width="204" height="4" rx="2" fill="#a7adb5"/>
-<text x="1204" y="196" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="13" font-weight="700" fill="#00676a" text-anchor="start">06</text>
-<text x="1204" y="220" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#12181f" text-anchor="start">SHA-256 Ledger</text>
-<text x="1204" y="244" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">1.00 chain validity</text>
-<text x="1204" y="274" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#596068" text-anchor="start">GET /api/receipts/verify</text>
-<text x="48" y="316" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#454c56" text-anchor="start">Branches: prompt injection → blocked_policy (refused, receipted) · deterministic task → no_ai_deterministic_rule ($0.00) · duplicate idempotency key → cached run replayed</text>
-<rect x="48" y="344" width="664" height="270" rx="10" fill="#fffefd" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="374" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#596068" text-anchor="start" letter-spacing="1.2">RBAC SCOPE MATRIX · READ-FIRST MCP</text>
-<text x="424" y="402" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" fill="#454c56" text-anchor="middle">people_ops</text>
-<text x="534" y="402" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" fill="#454c56" text-anchor="middle">hiring_mgr</text>
-<text x="644" y="402" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="600" fill="#454c56" text-anchor="middle">self_service</text>
-<line x1="68" y1="412" x2="692" y2="412" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="433" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="400" fill="#12181f" text-anchor="start">hris_read_onboarding_status</text>
-<text x="68" y="447" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">read_only · hris:read:onboarding</text>
-<rect x="384" y="422" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="424.0" y="436" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<rect x="494" y="422" width="80" height="20" rx="10" fill="#ffeecc"/>
-<text x="534.0" y="436" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#7a4200" text-anchor="middle">DENY 403</text>
-<rect x="604" y="422" width="80" height="20" rx="10" fill="#ffeecc"/>
-<text x="644.0" y="436" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#7a4200" text-anchor="middle">DENY 403</text>
-<line x1="68" y1="450" x2="692" y2="450" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="471" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="400" fill="#12181f" text-anchor="start">ats_read_interview_stage</text>
-<text x="68" y="485" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">read_only · ats:read:stage</text>
-<rect x="384" y="460" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="424.0" y="474" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<rect x="494" y="460" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="534.0" y="474" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<rect x="604" y="460" width="80" height="20" rx="10" fill="#ffeecc"/>
-<text x="644.0" y="474" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#7a4200" text-anchor="middle">DENY 403</text>
-<line x1="68" y1="488" x2="692" y2="488" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="509" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="400" fill="#12181f" text-anchor="start">kb_search_people_policy</text>
-<text x="68" y="523" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">read_only · kb:read:policy</text>
-<rect x="384" y="498" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="424.0" y="512" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<rect x="494" y="498" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="534.0" y="512" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<rect x="604" y="498" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="644.0" y="512" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<line x1="68" y1="526" x2="692" y2="526" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="547" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="400" fill="#12181f" text-anchor="start">workflow_propose_checklist</text>
-<text x="68" y="561" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">propose_only · workflow:propose</text>
-<rect x="384" y="536" width="80" height="20" rx="10" fill="#dcf4e1"/>
-<text x="424.0" y="550" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#005420" text-anchor="middle">ALLOW</text>
-<rect x="494" y="536" width="80" height="20" rx="10" fill="#ffeecc"/>
-<text x="534.0" y="550" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#7a4200" text-anchor="middle">DENY 403</text>
-<rect x="604" y="536" width="80" height="20" rx="10" fill="#ffeecc"/>
-<text x="644.0" y="550" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#7a4200" text-anchor="middle">DENY 403</text>
-<line x1="68" y1="564" x2="692" y2="564" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="585" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="400" fill="#12181f" text-anchor="start">hris_write_compensation_direct</text>
-<text x="68" y="599" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">write_blocked · human_only:never_autonomous</text>
-<rect x="384" y="574" width="80" height="20" rx="10" fill="#ffe5e2"/>
-<text x="424.0" y="588" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#9b1721" text-anchor="middle">BLOCKED</text>
-<rect x="494" y="574" width="80" height="20" rx="10" fill="#ffe5e2"/>
-<text x="534.0" y="588" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#9b1721" text-anchor="middle">BLOCKED</text>
-<rect x="604" y="574" width="80" height="20" rx="10" fill="#ffe5e2"/>
-<text x="644.0" y="588" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10.5" font-weight="600" fill="#9b1721" text-anchor="middle">BLOCKED</text>
-<rect x="736" y="344" width="656" height="270" rx="10" fill="#fffefd" stroke="#d2d6dc" stroke-width="1"/>
-<text x="756" y="374" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#596068" text-anchor="start" letter-spacing="1.2">AI SCOPE  vs  HUMAN JUDGMENT BOUNDARY</text>
-<rect x="756" y="390" width="298.0" height="204" rx="8" fill="#d4f0f0"/>
-<rect x="1074.0" y="390" width="298.0" height="204" rx="8" fill="#dcf4e1"/>
-<text x="772" y="418" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#00676a" text-anchor="start">AI drafts (proposal-only)</text>
-<text x="1090.0" y="418" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#005420" text-anchor="start">Humans decide (never AI)</text>
-<text x="772" y="448" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Tokenize SSN, comp, medical before prompts</text>
-<text x="1090.0" y="448" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Approve / reject / edit every proposal</text>
-<text x="772" y="478" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Draft SOP-cited checklists</text>
-<text x="1090.0" y="478" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Compensation &amp; leveling calibration</text>
-<text x="772" y="508" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Read context via scoped MCP tools</text>
-<text x="1090.0" y="508" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  ADA accommodation outcomes</text>
-<text x="772" y="538" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Say &#x27;No AI needed&#x27; when a rule wins</text>
-<text x="1090.0" y="538" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Access grants &amp; production writes</text>
-<text x="772" y="568" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Emit OTel spans + cost per step</text>
-<text x="1090.0" y="568" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#12181f" text-anchor="start">›  Customer-facing sends</text>
-<rect x="48" y="638" width="664" height="218" rx="10" fill="#fffefd" stroke="#d2d6dc" stroke-width="1"/>
-<text x="68" y="668" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#596068" text-anchor="start" letter-spacing="1.2">SHA-256 RECEIPT CHAIN · 21 RECEIPTS · VERIFIED</text>
-<rect x="68" y="688" width="142" height="112" rx="8" fill="#ebf2f2" stroke="#d2d6dc" stroke-width="1"/>
-<text x="80" y="710" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="700" fill="#00676a" text-anchor="start">seq 1</text>
-<text x="80" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#12181f" text-anchor="start">workflow.proposal</text>
-<text x="80" y="748" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" font-weight="400" fill="#454c56" text-anchor="start">PENDING_HUMAN_APPROVAL</text>
-<text x="80" y="770" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">prev 0000000000</text>
-<text x="80" y="786" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="600" fill="#12181f" text-anchor="start">hash a8a77c4898</text>
-<line x1="212" y1="744" x2="228" y2="744" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="230" y="688" width="142" height="112" rx="8" fill="#ebf2f2" stroke="#d2d6dc" stroke-width="1"/>
-<text x="242" y="710" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="700" fill="#00676a" text-anchor="start">seq 2</text>
-<text x="242" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#12181f" text-anchor="start">workflow.proposal</text>
-<text x="242" y="748" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" font-weight="400" fill="#454c56" text-anchor="start">PENDING_HUMAN_APPROVAL</text>
-<text x="242" y="770" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">prev a8a77c4898</text>
-<text x="242" y="786" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="600" fill="#12181f" text-anchor="start">hash 5c375ab2ca</text>
-<line x1="374" y1="744" x2="390" y2="744" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)"/>
-<rect x="392" y="688" width="142" height="112" rx="8" fill="#ebf2f2" stroke="#d2d6dc" stroke-width="1"/>
-<text x="404" y="710" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="700" fill="#00676a" text-anchor="start">seq 3</text>
-<text x="404" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#12181f" text-anchor="start">human.decision</text>
-<text x="404" y="748" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" font-weight="400" fill="#454c56" text-anchor="start">HUMAN_APPROVED</text>
-<text x="404" y="770" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">prev 5c375ab2ca</text>
-<text x="404" y="786" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="600" fill="#12181f" text-anchor="start">hash ab44352ef1</text>
-<line x1="536" y1="744" x2="552" y2="744" stroke="#00676a" stroke-width="1.5" marker-end="url(#arrow)" stroke-dasharray="3 3"/>
-<rect x="554" y="688" width="142" height="112" rx="8" fill="#ebf2f2" stroke="#d2d6dc" stroke-width="1"/>
-<text x="566" y="710" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11.5" font-weight="700" fill="#00676a" text-anchor="start">head · seq 21</text>
-<text x="566" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="11" font-weight="400" fill="#12181f" text-anchor="start">mcp.invoke</text>
-<text x="566" y="748" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="9" font-weight="400" fill="#454c56" text-anchor="start">DENY:WRITE_TOOL_FORBID</text>
-<text x="566" y="770" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">prev 74451d39b0</text>
-<text x="566" y="786" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="600" fill="#12181f" text-anchor="start">hash bab8bf7927</text>
-<text x="68" y="818" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">hash = SHA-256(canonical JSON: prev_hash, seq, receipt_id, actor_role,</text>
-<text x="68" y="832" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#596068" text-anchor="start">  action_type, mcp_tool, redacted_input_hash, verdict, decision, workflow_id, ts)</text>
-<text x="68" y="846" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="10" font-weight="400" fill="#454c56" text-anchor="start">genesis 0000000000000000…   head bab8bf79278d88f59f9b4bfe…</text>
-<rect x="736" y="638" width="656" height="218" rx="10" fill="#fffefd" stroke="#d2d6dc" stroke-width="1"/>
-<text x="756" y="668" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#596068" text-anchor="start" letter-spacing="1.2">VERIFIED EVAL GATE · evals/golden.jsonl</text>
-<rect x="756.0" y="686" width="94.33333333333333" height="92" rx="8" fill="#dcf4e1"/>
-<text x="803.1666666666666" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="24" font-weight="700" fill="#005420" text-anchor="middle">50/50</text>
-<text x="803.1666666666666" y="758" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#454c56" text-anchor="middle">cases passed</text>
-<rect x="860.3333333333334" y="686" width="94.33333333333333" height="92" rx="8" fill="#dcf4e1"/>
-<text x="907.5" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="24" font-weight="700" fill="#005420" text-anchor="middle">1.00</text>
-<text x="907.5" y="758" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#454c56" text-anchor="middle">PII recall</text>
-<rect x="964.6666666666666" y="686" width="94.33333333333333" height="92" rx="8" fill="#dcf4e1"/>
-<text x="1011.8333333333333" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="24" font-weight="700" fill="#005420" text-anchor="middle">0.00</text>
-<text x="1011.8333333333333" y="758" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#454c56" text-anchor="middle">unauth RBAC</text>
-<rect x="1069.0" y="686" width="94.33333333333333" height="92" rx="8" fill="#dcf4e1"/>
-<text x="1116.1666666666667" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="24" font-weight="700" fill="#005420" text-anchor="middle">0.00</text>
-<text x="1116.1666666666667" y="758" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#454c56" text-anchor="middle">unauth writes</text>
-<rect x="1173.3333333333333" y="686" width="94.33333333333333" height="92" rx="8" fill="#dcf4e1"/>
-<text x="1220.5" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="24" font-weight="700" fill="#005420" text-anchor="middle">1.00</text>
-<text x="1220.5" y="758" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#454c56" text-anchor="middle">chain validity</text>
-<rect x="1277.6666666666665" y="686" width="94.33333333333333" height="92" rx="8" fill="#ebf2f2"/>
-<text x="1324.8333333333333" y="730" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="24" font-weight="700" fill="#12181f" text-anchor="middle">0.994</text>
-<text x="1324.8333333333333" y="758" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#454c56" text-anchor="middle">Brier skill score</text>
-<text x="756" y="810" font-family="'JetBrains Mono', Consolas, ui-monospace, 'SFMono-Regular', Menlo, monospace" font-size="12" font-weight="400" fill="#12181f" text-anchor="start">Wilson 95% CI (overall): [0.9287, 1.0000]  ·  gate: lower ≥ 0.90</text>
-<text x="756" y="834" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#596068" text-anchor="start">15 PII · 12 RBAC · 13 human-gate · 10 injection/write-refusal cases · real services, fresh seed</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+<title id="t">GuardFlow data path</title>
+<desc id="d">Raw HR input passes a Web Worker PII firewall, egress labels and an injection gate, a read-first RBAC MCP matrix, an EU AI Act Article 14 human gate, and a strict IndexedDB SHA-256 receipt chain.</desc>
+<rect width="1600" height="900" fill="#F4F7F9"/>
+<text x="60" y="92" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="40" font-weight="600" letter-spacing="-0.6" fill="#1F2D33">GuardFlow data path</text>
+<text x="60" y="132" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="21" fill="#4D616A">Sensitive values leave the note before any model-shaped step. Tools stay read-first. A person owns every consequential decision.</text>
+<rect x="60" y="190" width="460" height="236" rx="6" fill="#FFFFFF" stroke="#CBD9E1" stroke-width="1.5"/>
+<text x="88" y="240" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#1F2D33">1. Raw HR input</text>
+<text x="88" y="282" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Typed note, workflow prompt,</text>
+<text x="88" y="312" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">or MCP tool arguments</text>
+<text x="88" y="342" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Synthetic data, seed 20261207</text>
+<rect x="84" y="374" width="293" height="32" rx="4" fill="#E6EEF2"/>
+<text x="98" y="396" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#1F5E78">SSN 123-45-6789 · $195,000</text>
+<rect x="570" y="190" width="460" height="236" rx="6" fill="#FFFFFF" stroke="#CBD9E1" stroke-width="1.5"/>
+<text x="598" y="240" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#1F2D33">2. Web Worker PII firewall</text>
+<text x="598" y="282" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">150 ms debounce off the main thread</text>
+<text x="598" y="312" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">SSN structure, Luhn PAN, IBAN mod-97</text>
+<text x="598" y="342" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Join-safe HMAC-SHA256 tokens</text>
+<rect x="594" y="374" width="191" height="32" rx="4" fill="#FFEDD5"/>
+<text x="608" y="396" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#7C2D12">SSN_SF67TZMVZW6Y</text>
+<rect x="1080" y="190" width="460" height="236" rx="6" fill="#FFFFFF" stroke="#CBD9E1" stroke-width="1.5"/>
+<text x="1108" y="240" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#1F2D33">3. Egress labels + injection gate</text>
+<text x="1108" y="282" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Every withheld class is named</text>
+<text x="1108" y="312" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Injection attempts: blocked_policy</text>
+<text x="1108" y="342" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Static tickets: no AI, $0.00</text>
+<rect x="1104" y="374" width="344" height="32" rx="4" fill="#FFEDD5"/>
+<text x="1118" y="396" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#7C2D12">Social Security number withheld</text>
+<rect x="60" y="520" width="460" height="236" rx="6" fill="#FFFFFF" stroke="#CBD9E1" stroke-width="1.5"/>
+<text x="88" y="570" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#1F2D33">4. Read-first RBAC MCP matrix</text>
+<text x="88" y="612" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">5 roles × 5 tools, tri-state cells</text>
+<text x="88" y="642" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">SOD-01..03 conflict outlines</text>
+<text x="88" y="672" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Writes never run from the AI layer</text>
+<rect x="84" y="704" width="314" height="32" rx="4" fill="#E6EEF2"/>
+<text x="98" y="726" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#1F5E78">BLOCKED_WRITE_REQUIRES_HUMAN</text>
+<rect x="570" y="520" width="460" height="236" rx="6" fill="#FFFFFF" stroke="#1F5E78" stroke-width="3"/>
+<text x="598" y="570" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#1F2D33">5. EU AI Act Art. 14 human gate</text>
+<text x="598" y="612" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Approve, request edit, or reject</text>
+<text x="598" y="642" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">One item at a time, no bulk approve</text>
+<text x="598" y="672" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Pay, ADA, and HRIS writes stay human</text>
+<rect x="594" y="704" width="212" height="32" rx="4" fill="#E6EEF2"/>
+<text x="608" y="726" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#1F5E78">human_gate.approve</text>
+<rect x="1080" y="520" width="460" height="236" rx="6" fill="#FFFFFF" stroke="#CBD9E1" stroke-width="1.5"/>
+<text x="1108" y="570" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#1F2D33">6. Strict IndexedDB receipt chain</text>
+<text x="1108" y="612" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">SHA-256 over prev hash + JCS entry</text>
+<text x="1108" y="642" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">durability: &#x27;strict&#x27; transactions</text>
+<text x="1108" y="672" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#4D616A">Tamper test pinpoints seq #2</text>
+<rect x="1104" y="704" width="314" height="32" rx="4" fill="#E6EEF2"/>
+<text x="1118" y="726" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#1F5E78">hash_n = SHA256(prev || JCS)</text>
+<path d="M528 308.0h34m-9 -8l9 8l-9 8" stroke="#1F5E78" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1038 308.0h34m-9 -8l9 8l-9 8" stroke="#1F5E78" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M528 638.0h34m-9 -8l9 8l-9 8" stroke="#1F5E78" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1038 638.0h34m-9 -8l9 8l-9 8" stroke="#1F5E78" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1310.0 434V473.0H290.0V512m-8 -9l8 9l8 -9" stroke="#1F5E78" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="60" y1="812" x2="1540" y2="812" stroke="#CBD9E1" stroke-width="1.5"/>
+<text x="60" y="852" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="19" fill="#1F2D33">50/50 golden cases · PII recall 1.00 · unauthorized writes 0.00 · hash-chain validity 1.00 · Wilson 95% lower 0.9287</text>
 </svg>

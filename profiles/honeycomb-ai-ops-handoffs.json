@@ -1,7 +1,7 @@
 {
   "id": "honeycomb-ai-ops-handoffs",
-  "name": "Honeycomb / Rula AI Ops Handoffs",
-  "company_target": "Honeycomb (#20) / Rula",
+  "name": "Honeycomb AI Ops Handoffs",
+  "company_target": "AI Operations Observability",
   "domain_archetype": "Staff AI Ops Observability",
   "tagline": "OpenTelemetry step traces, Wilson CI prompt-regression release blocker, and Sales-to-CS handoff proof.",
   "default_role": "people_ops",

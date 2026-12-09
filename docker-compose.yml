@@ -7,6 +7,8 @@ services:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
       POSTGRES_DB: guardflow
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
       - guardflow_pg:/var/lib/postgresql/data
     healthcheck:

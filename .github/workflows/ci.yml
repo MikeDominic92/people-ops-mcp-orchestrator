@@ -12,6 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -22,27 +24,44 @@ jobs:
         run: python scripts/check_confidentiality.py
       - name: Deterministic seed
         run: python scripts/seed_synthetic.py
-      - name: Backend tests
+      - name: Backend tests (includes claims parity across README, claims.json, golden/results.json)
         run: pytest backend/tests -q
       - name: 50-case eval gate
         run: python evals/run_eval.py
-      - name: SVG diagram check
+      - name: Claims did not drift (golden/results.json carries a fresh timestamp, so compare the flat claims)
+        run: git diff --exit-code -- claims.json frontend/src/data/claims.json frontend/src/data/profiles.json
+      - name: Offline diagram check
         run: |
           python scripts/generate_svg_diagram.py
           test -s docs/architecture.svg
-          ! grep -Eq '<script|@import|https?://fonts' docs/architecture.svg
+          ! grep -Eq '<script|@import|https?://fonts' docs/architecture.svg docs/architecture-dark.svg
 
   frontend:
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('frontend/package.json') != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
       - name: Build
         working-directory: frontend
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm ci
+          npm run typecheck
           npm run build
           test -s dist/index.html
+          test "$(find dist -name '*.map' | wc -l)" -eq 0
+      - name: Slop and rank denylist on source and dist
+        run: |
+          # Character classes keep this workflow file from matching its own denylist.
+          ! grep -rInE 'At a gl[a]nce|Static pr[e]view|animate-p[u]lse|Ra[n]k #|Ti[e]r [0-9]|Clust[e]r D|\(#[0-9]+\)|\bdr[e]am\b|\bback[u]p\b' frontend/src frontend/dist README.md docs profiles evals/golden.jsonl
+      - name: Playwright (static build on vite preview)
+        run: |
+          cd e2e && npm ci && npx playwright install --with-deps chromium
+          cd ../frontend && (npx vite preview --host 127.0.0.1 --port 4173 &) && sleep 2
+          cd ../e2e && BASE_URL=http://127.0.0.1:4173 npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: e2e/test-results

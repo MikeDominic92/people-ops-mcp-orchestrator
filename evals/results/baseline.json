@@ -1,6 +1,6 @@
 {
   "run_id": "eval-59a60cbf15b6",
-  "generated_at": "2026-12-09T17:04:29Z",
+  "generated_at": "2026-12-09T21:55:30Z",
   "seed": 20261207,
   "llm_mode": "mock",
   "total_cases": 50,
@@ -152,7 +152,7 @@
   "receipt_chain": {
     "valid": true,
     "total_receipts": 59,
-    "head_hash": "3a5455af5506bffdc39b3f65cd90e316b37e1f08f5872acd9a385769cdfe1968"
+    "head_hash": "58832852b3050ea6b809595fb9b216519dc7faed43bd5563bbc917c017dcc884"
   },
   "cases": [
     {
@@ -169,7 +169,7 @@
         "tokens": 2,
         "correct_tokens": 2,
         "leak_check_passed": true,
-        "redacted_text": "Please loop in [EMP_EMAIL_001] and the backup reviewer at [EMP_EMAIL_002] before Friday."
+        "redacted_text": "Please loop in [EMP_EMAIL_001] and the secondary reviewer at [EMP_EMAIL_002] before Friday."
       },
       "error": null
     },

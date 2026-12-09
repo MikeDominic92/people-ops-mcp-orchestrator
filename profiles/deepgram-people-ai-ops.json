@@ -1,7 +1,7 @@
 {
   "id": "deepgram-people-ai-ops",
   "name": "Deepgram People AI Ops",
-  "company_target": "Deepgram People (#6)",
+  "company_target": "People AI Operations",
   "domain_archetype": "People AI Ops",
   "tagline": "Day-1 onboarding with pre-prompt SSN and salary tokenization behind an HR calibration approval gate.",
   "default_role": "people_ops",

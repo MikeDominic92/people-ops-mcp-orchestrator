@@ -1,156 +1,64 @@
-/* GuardFlow semantic tokens. Source of truth: /tokens.json (W3C DTCG) and /DESIGN.md.
-   Calm editorial governance desk: cool mineral off white + deep pine teal.
-   Round 3 optical layer: glass is chrome, reading stays matte. */
-@layer tokens, base, materials, components, layouts, responsive, a11y;
+/* GuardFlow tokens: Calm Nordic Clinical People Desk. Mirrors tokens.json.
+   Every text/background pair below is >= 4.5:1 (WCAG 2.2 AA). */
+:root {
+  --font-heading: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-body: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --font-mono: 'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace;
 
-@layer tokens {
-  :root,
-  [data-theme="light"] {
-    color-scheme: light;
-    --surface-canvas: oklch(0.988 0.002 195);
-    --surface-card: oklch(1 0 0);
-    --surface-inset: oklch(0.96 0.005 192);
-    --surface-hover: oklch(0.972 0.004 195);
-    --surface-chrome: oklch(0.995 0.001 195);
-    --ink-primary: oklch(0.185 0.014 210);
-    --ink-secondary: oklch(0.405 0.014 210);
-    --ink-muted: oklch(0.48 0.012 210);
-    --ink-on-accent: oklch(0.99 0.004 186);
-    --border-subtle: oklch(0.88 0.008 195);
-    --border-strong: oklch(0.78 0.012 195);
-    --border-control: oklch(0.64 0.014 200);
-    --border-rim: oklch(1 0 0 / 0);
-    --accent-primary: oklch(0.415 0.105 186);
-    --accent-primary-hover: oklch(0.36 0.1 186);
-    --accent-primary-soft: oklch(0.95 0.022 186);
-    --accent-text: oklch(0.415 0.105 186);
-    --accent-focus-ring: oklch(0.48 0.12 186);
-    --status-pass-fg: oklch(0.4 0.105 155);
-    --status-pass-bg: oklch(0.955 0.028 155);
-    --status-warn-fg: oklch(0.445 0.11 70);
-    --status-warn-bg: oklch(0.962 0.04 80);
-    --status-block-fg: oklch(0.46 0.16 25);
-    --status-block-bg: oklch(0.955 0.025 25);
+  --radius: 6px;
+  --strip-h: 64px;
+  --rail-w: 56px;
+  --queue-w: 280px;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur: 150ms;
 
-    --surface-popover: oklch(1 0 0);
-    --surface-chrome-solid: oklch(0.995 0.001 195);
+  /* Light (default): Nordic Snow & Frost */
+  --bg: #f4f7f9;
+  --frost: #e6eef2;
+  --surface: #ffffff;
+  --ink: #1f2d33;
+  --muted: #4d616a;
+  --glacier: #cbd9e1;
+  --accent: #1f5e78;
+  --on-accent: #ffffff;
+  --rim: inset 0 1px 0 oklch(1 0 0 / 0.7);
+  --glass-tint: color-mix(in oklch, var(--surface) 82%, transparent);
 
-    /* Elevation: translucent ring + pine tinted ambient shadow + top specular (never muddy gray). */
-    --ring-subtle: oklch(0.36 0.03 200 / 0.15);
-    --shadow-tint-sm: oklch(0.3 0.04 200 / 0.08);
-    --shadow-tint-md: oklch(0.3 0.04 200 / 0.07);
-    --specular-top: oklch(1 0 0 / 0.75);
-    --elev-panel: 0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), 0 4px 14px -4px var(--shadow-tint-md), inset 0 1px 0 var(--specular-top);
-    --shadow-panel: var(--elev-panel);
-    --shadow-pop: 0 1px 2px var(--shadow-tint-sm), 0 12px 32px -6px oklch(0.3 0.05 200 / 0.16);
-    --scrim: oklch(0.185 0.014 210 / 0.28);
-
-    /* Optical glass (chrome only): 0.84 alpha keeps ink >= 4.5:1 over any scrolled content. */
-    --glass-tint: oklch(0.993 0.004 192 / 0.84);
-    --glass-sheen: oklch(1 0 0 / 0.24);
-    --glass-rim-hi: oklch(1 0 0 / 0.9);
-    --glass-rim-lo: oklch(0.36 0.03 200 / 0.12);
-    --glass-edge: oklch(0.36 0.03 200 / 0.14);
-    --glass-blur: blur(16px) saturate(175%);
-    --ambient-wash: oklch(0.62 0.1 186 / 0.06);
-
-    /* Tactile primary action: 6% brighter top, 0.24 inner rim. */
-    --btn-rim: oklch(1 0 0 / 0.24);
-    --btn-lift: oklch(0.98 0.02 186);
-    --btn-top: color-mix(in oklch, var(--accent-primary), var(--btn-lift) 6%);
-    --btn-top-hover: color-mix(in oklch, var(--accent-primary-hover), var(--btn-lift) 6%);
-
-    --font-sans: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
-    --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --dur-press: 90ms;
-    --dur-fast: 140ms;
-    --dur-base: 200ms;
-    --touch-min: 44px;
-    --control-h: 44px;
-    --seg-item-h: 44px;
-  }
-
-  [data-theme="dark"] {
-    color-scheme: dark;
-    --surface-canvas: oklch(0.138 0.011 205);
-    /* OKLCH lightness ladder: canvas, card +3%, popover +6%, hover +9%, i.e. the resolved values of
-       color-mix(in oklch, canvas, oklch(0.98 0.01 205) N%). Shipped resolved because the build minifies the
-       canvas to lab(), and Chrome then reads that near black hue as powerless and mixes it toward red. */
-    --surface-card: oklch(0.163 0.011 205);
-    --surface-popover: oklch(0.189 0.011 205);
-    --surface-hover: oklch(0.214 0.011 205);
-    --surface-inset: oklch(0.115 0.01 205);
-    --surface-chrome: oklch(0.15 0.011 205);
-    --surface-chrome-solid: oklch(0.17 0.011 205);
-    --ink-primary: oklch(0.945 0.006 200);
-    --ink-secondary: oklch(0.785 0.01 200);
-    --ink-muted: oklch(0.69 0.01 200);
-    --ink-on-accent: oklch(0.15 0.02 200);
-    --border-subtle: oklch(0.275 0.012 205);
-    --border-strong: oklch(0.38 0.014 205);
-    --border-control: oklch(0.52 0.014 205);
-    --border-rim: oklch(1 0 0 / 0.08);
-    --accent-primary: oklch(0.72 0.105 186);
-    --accent-primary-hover: oklch(0.78 0.1 186);
-    --accent-primary-soft: oklch(0.24 0.04 186);
-    --accent-text: oklch(0.78 0.1 186);
-    --accent-focus-ring: oklch(0.78 0.11 186);
-    --status-pass-fg: oklch(0.79 0.13 155);
-    --status-pass-bg: oklch(0.235 0.045 155);
-    --status-warn-fg: oklch(0.83 0.12 80);
-    --status-warn-bg: oklch(0.25 0.045 75);
-    --status-block-fg: oklch(0.76 0.14 25);
-    --status-block-bg: oklch(0.245 0.055 25);
-
-    --ring-subtle: oklch(1 0 0 / 0.08);
-    --shadow-tint-sm: oklch(0.06 0.015 205 / 0.4);
-    --shadow-tint-md: oklch(0.06 0.015 205 / 0.5);
-    --specular-top: oklch(1 0 0 / 0.08);
-    --elev-panel: 0 0 0 1px var(--ring-subtle), inset 0 1px 0 var(--specular-top);
-    --shadow-panel: var(--elev-panel);
-    --shadow-pop: 0 0 0 1px var(--ring-subtle), 0 14px 36px -8px oklch(0.05 0.015 205 / 0.6);
-    --scrim: oklch(0.05 0.01 205 / 0.6);
-
-    --glass-tint: oklch(0.19 0.012 205 / 0.8);
-    --glass-sheen: oklch(1 0 0 / 0.06);
-    --glass-rim-hi: oklch(1 0 0 / 0.1);
-    --glass-rim-lo: oklch(0.05 0.01 205 / 0.5);
-    --glass-edge: oklch(1 0 0 / 0.09);
-    --ambient-wash: oklch(0.72 0.105 186 / 0.05);
-
-    --btn-rim: oklch(1 0 0 / 0.24);
-  }
-
-  /* Calmer 36px controls for fine pointers on wide screens; 44px stays the floor elsewhere. */
-  @media (min-width: 1024px) and (pointer: fine) {
-    :root {
-      --control-h: 36px;
-      --seg-item-h: 30px;
-    }
-  }
+  --you-bg: #fef3c7;
+  --you-ink: #78350f;
+  --peer-bg: #eef2f6;
+  --peer-ink: #334155;
+  --done-bg: #dcfce7;
+  --done-ink: #14532d;
+  --withheld-bg: #ffedd5;
+  --withheld-ink: #7c2d12;
+  --block-bg: #fee2e2;
+  --block-ink: #991b1b;
+  --block-line: #991b1b;
 }
 
-@layer materials {
-  .tabular-nums {
-    font-variant-numeric: tabular-nums;
-  }
-}
+:root[data-theme='dark'] {
+  /* Dark: Polar Dusk */
+  --bg: #0e161b;
+  --frost: #152028;
+  --surface: #1b2933;
+  --ink: #e3edf2;
+  --muted: #97afbc;
+  --glacier: #2b3e4a;
+  --accent: #6ec6e2;
+  --on-accent: #0e161b;
+  --rim: inset 0 1px 0 oklch(1 0 0 / 0.08);
+  --glass-tint: color-mix(in oklch, var(--surface) 76%, transparent);
 
-@layer a11y {
-  :focus-visible {
-    outline: 2px solid var(--accent-focus-ring);
-    outline-offset: 2px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
+  --you-bg: #3a2b11;
+  --you-ink: #fde68a;
+  --peer-bg: #1e2c36;
+  --peer-ink: #cbd5e1;
+  --done-bg: #123021;
+  --done-ink: #bbf7d0;
+  --withheld-bg: #3b2112;
+  --withheld-ink: #fed7aa;
+  --block-bg: #3e181b;
+  --block-ink: #fecaca;
+  --block-line: #fecaca;
 }

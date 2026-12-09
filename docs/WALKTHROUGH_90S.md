@@ -1,4 +1,7 @@
-# WALKTHROUGH_90S.md: GuardFlow 90-Second Demo Script
+# 90-Second Walkthrough
 
-* **Timed Click Flow:** 0 to 20s load deepgram-people-ai-ops and state the AI-vs-human boundary clearly; 20 to 45s run the split-screen PII firewall stripping fake SSN and salary before prompt input; 45 to 70s switch role to hiring_manager to trigger a deterministic RBAC deny, then switch back and approve an onboarding checklist into the SHA-256 ledger; 70 to 90s show Architecture Graph and 50/50 security evals (1.00 PII recall, 0.00 unauthorized writes).
-* **Verified Real-World Proof Anchor:** 122 live B2B tickets, 5x monthly throughput growth, 47% zero-edit rate, only 3 reopened, 942-page knowledge base, 40 modular skills, 11 deterministic hooks, 231 immutable audit receipts, 3-round zero-customer-data compliance rebuild, and a 1,170-run evaluation lab (Brier Skill Score 0.708).
+1. **0 to 15 s.** Open the app on the default preset. Read the Turn Strip aloud: three items wait on you, two on Finance, one is blocked, and the parenthesis says SSN and salary never reached the AI.
+2. **15 to 35 s.** Click `Test Live SSN & Salary Shield`. Point at the raw note, then the sanitized prompt, then the labels (`Social Security number withheld from AI`). Show the three disabled AI buttons in the EU AI Act Art. 14 panel.
+3. **35 to 55 s.** In PII Firewall Lab type `123-45-6789`, then `000-12-3456`. The first becomes `SSN_SF67TZMVZW6Y`; the second is left alone because it is not a valid SSN.
+4. **55 to 75 s.** In RBAC Permission Grid grant People Ops `update_comp_band`. The cell outlines in crimson and `SOD-01` appears. Run the tool as People Ops: `BLOCKED_WRITE_REQUIRES_HUMAN`.
+5. **75 to 90 s.** In Receipt Ledger click `Simulate Tamper Test` (`Tamper detected at seq #2`), then `Verify Chain Integrity`. Press F5 to show everything persisted, then Reset Demo.

@@ -1,212 +1,232 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Craft gates: multi-viewport overflow and touch targets, axe WCAG 2.2 AA in both themes across all
+// views, locked font stack, glass-only-on-chrome, motion law, anti-slop DOM checks, and screenshots.
+import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { boot, go, guard, ROOT, setTheme, VIEW_KEYS, type Guard } from './helpers';
 
-// Visual craft audit: captures the qa-craft PNG set and writes qa-craft/audit.json with
-// console errors, horizontal overflow, right-edge clipped header controls, and mobile
-// touch targets below 44px. Every count must be 0.
+const VIEWPORTS = [
+  { width: 360, height: 800, mobile: true },
+  { width: 390, height: 844, mobile: true },
+  { width: 1440, height: 900, mobile: false },
+];
+const SHOTS = resolve(ROOT, 'e2e', 'screenshots');
+// Denylists are assembled from fragments so this file never matches the repo-wide slop grep itself.
+const j = (...p: string[]) => p.join('');
+const BANNED_COPY = [
+  j('At a ', 'glance'), j('Static ', 'preview'), j('command ', 'center'), j('seam', 'less'), j('rob', 'ust'), j('cutting', '-edge'),
+  j('lever', 'age'), j('em', 'power'), j('un', 'leash'), j('super', 'charge'), j('trans', 'form'),
+];
+const PULSE = j('animate', '-pulse');
+const BANNED_FONTS = new RegExp([j('\\bIn', 'ter\\b'), j('DM ', 'Sans'), j('Jet', 'Brains Mono'), j('Fraun', 'ces'), j('Play', 'fair')].join('|'));
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const OUT = path.resolve(HERE, process.env.QA_CRAFT_DIR || '../qa-craft');
-const BASE = process.env.BASE_URL || 'http://127.0.0.1:8000';
-const TABS = ['workflows', 'pii', 'mcp', 'ledger', 'architecture'] as const;
+let g: Guard;
+test.beforeEach(async ({ page, baseURL }) => {
+  g = guard(page, baseURL!);
+});
+test.afterEach(async () => {
+  g.assertClean();
+});
 
-const SHOTS = [
-  { file: '1440x900-light-workflows.png', width: 1440, height: 900, theme: 'light', tab: 'workflows', mobile: false },
-  { file: '1440x900-dark-workflows.png', width: 1440, height: 900, theme: 'dark', tab: 'workflows', mobile: false },
-  { file: '1440x900-light-pii.png', width: 1440, height: 900, theme: 'light', tab: 'pii', mobile: false },
-  { file: '390x844-light-workflows.png', width: 390, height: 844, theme: 'light', tab: 'workflows', mobile: true },
-  { file: '390x844-dark-workflows.png', width: 390, height: 844, theme: 'dark', tab: 'workflows', mobile: true },
-] as const;
-
-interface ShotAudit {
-  file: string;
-  viewport: string;
-  theme: string;
-  tab: string;
-  engine_mode: string;
-  console_errors: string[];
-  horizontal_overflow: { tab: string; scroll: number; client: number }[];
-  clipped_header_controls: string[];
-  small_touch_targets: string[];
-  punctuation_dashes: string[];
-}
-
-const results: ShotAudit[] = [];
-
-async function headerClipped(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const vw = document.documentElement.clientWidth;
+async function targetViolations(page: Page, min: number) {
+  return page.evaluate((minSize) => {
     const bad: string[] = [];
-    const header = document.querySelector('[data-testid="top-bar"]');
-    if (!header) return ['top-bar missing'];
-    for (const el of header.querySelectorAll<HTMLElement>('button, select, a, [role="tab"], input')) {
-      const r = el.getBoundingClientRect();
-      const cs = getComputedStyle(el);
-      if (r.width === 0 || r.height === 0 || cs.display === 'none' || cs.visibility === 'hidden') continue;
-      if (r.right > vw + 0.5 || r.left < -0.5 || el.scrollWidth > el.clientWidth + 1) {
-        bad.push(`${el.tagName.toLowerCase()}[${el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 24)}] left=${r.left.toFixed(1)} right=${r.right.toFixed(1)} vw=${vw}`);
+    const els = document.querySelectorAll<HTMLElement>('button, a[href], select, summary, input, textarea');
+    for (const el of els) {
+      if (el.closest('.sr-only') || el.classList.contains('sr-only') || el.classList.contains('skip-link')) continue;
+      const input = el as HTMLInputElement;
+      const target = el.tagName === 'INPUT' && (input.type === 'checkbox' || input.type === 'radio') ? (el.closest('label') ?? el) : el;
+      const r = target.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue; // not rendered (closed popover or details)
+      if (Math.round(r.width) < minSize || Math.round(r.height) < minSize) {
+        bad.push(`${el.tagName.toLowerCase()}${el.dataset.testid ? `[${el.dataset.testid}]` : ''} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
       }
     }
     return bad;
-  });
+  }, min);
 }
 
-/** Visible copy (rendered text plus placeholders and labels) must not use em/en dashes or spaced hyphens. */
-async function dashes(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const re = /[\u2014\u2013]| - /;
-    const hits: string[] = [];
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      const el = n.parentElement;
-      if (!el || el.closest('textarea, script, style, svg [aria-hidden]')) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      const t = n.textContent ?? '';
-      if (re.test(t)) hits.push(t.trim().slice(0, 80));
-    }
-    for (const el of document.querySelectorAll<HTMLElement>('[placeholder], [aria-label], [title]')) {
-      for (const a of ['placeholder', 'aria-label', 'title']) {
-        const v = el.getAttribute(a);
-        if (v && re.test(v)) hits.push(`${a}: ${v.slice(0, 80)}`);
+for (const vp of VIEWPORTS) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`layout, targets, and axe WCAG 2.2 AA at ${vp.width}x${vp.height} ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await boot(page);
+      await setTheme(page, theme);
+      for (const view of VIEW_KEYS) {
+        await go(page, view);
+        await page.waitForTimeout(200);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${view} horizontal overflow`).toBeLessThanOrEqual(0);
+        expect(await targetViolations(page, vp.mobile ? 44 : 24), `${view} target sizes`).toEqual([]);
+        const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+        const summary = axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
+        expect(summary, `${view} axe violations`).toEqual([]);
       }
-    }
-    return hits;
-  });
-}
-
-async function smallTargets(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    const bad: string[] = [];
-    for (const el of document.querySelectorAll<HTMLElement>('button, a[href], [role="tab"], [role="radio"], select, input, textarea')) {
-      const r = el.getBoundingClientRect();
-      const cs = getComputedStyle(el);
-      if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;
-      if (el.classList.contains('sr-only') || el.closest('.sr-only')) continue;
-      // Native checkboxes sit inside a full-row 44px label, which is the real hit target.
-      if (el instanceof HTMLInputElement && el.type === 'checkbox') {
-        const lab = el.closest('label');
-        if (lab && lab.getBoundingClientRect().height >= 43.5) continue;
+      if (vp.mobile) {
+        const inputFont = await page.evaluate(() => {
+          document.querySelector<HTMLButtonElement>('[data-testid=nav-pii]')!.click();
+          return new Promise<string>((res) => setTimeout(() => res(getComputedStyle(document.querySelector('[data-testid=pii-input]')!).fontSize), 100));
+        });
+        expect(inputFont).toBe('16px');
       }
-      if (r.width < 43.5 || r.height < 43.5) {
-        bad.push(`${el.tagName.toLowerCase()}[${el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 24)}] ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
-      }
-    }
-    return bad;
-  });
-}
-
-test.describe('qa-craft visual audit', () => {
-  test.afterAll(() => {
-    mkdirSync(OUT, { recursive: true });
-    const totals = {
-      console_errors: results.reduce((n, r) => n + r.console_errors.length, 0),
-      horizontal_overflow: results.reduce((n, r) => n + r.horizontal_overflow.length, 0),
-      clipped_header_controls: results.reduce((n, r) => n + r.clipped_header_controls.length, 0),
-      mobile_touch_targets_below_44px: results.reduce((n, r) => n + r.small_touch_targets.length, 0),
-      punctuation_dashes_in_visible_copy: results.reduce((n, r) => n + r.punctuation_dashes.length, 0),
-    };
-    writeFileSync(
-      path.join(OUT, 'audit.json'),
-      JSON.stringify(
-        {
-          app: 'GuardFlow',
-          base_url: BASE,
-          seed: 20261207,
-          screenshots: results.map((r) => r.file),
-          totals,
-          pass: Object.values(totals).every((v) => v === 0) && results.length === SHOTS.length,
-          shots: results,
-        },
-        null,
-        2,
-      ) + '\n',
-    );
-  });
-
-  for (const shot of SHOTS) {
-    test(`capture ${shot.file}`, async ({ browser }) => {
-      const context = await browser.newContext({
-        baseURL: BASE,
-        viewport: { width: shot.width, height: shot.height },
-        deviceScaleFactor: 1,
-        isMobile: shot.mobile,
-        hasTouch: shot.mobile,
-      });
-      const page = await context.newPage();
-      const errors: string[] = [];
-      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-      page.on('console', (msg) => {
-        if (msg.type() !== 'error') return;
-        const url = msg.location()?.url ?? '';
-        if (/Failed to load resource/i.test(msg.text()) && /\/api\/health/.test(url)) return;
-        errors.push(`console: ${msg.text()}`);
-      });
-      await page.addInitScript((t) => localStorage.setItem('guardflow-theme', t), shot.theme);
-      await page.goto('/');
-      await expect(page.getByTestId('top-bar')).toBeVisible();
-      await expect(page.getByTestId('kpi-chain')).toContainText('Verified');
-      await expect(page.locator('html')).toHaveAttribute('data-theme', shot.theme);
-      await page.evaluate(() => document.fonts.ready);
-      // Self hosted fonts must actually load (zero CDN).
-      const fontsOk = await page.evaluate(() => document.fonts.check('14px "DM Sans Variable"') && document.fonts.check('12px "JetBrains Mono Variable"'));
-      expect(fontsOk).toBe(true);
-
-      const overflow: ShotAudit['horizontal_overflow'] = [];
-      const small = new Set<string>();
-      const clipped = new Set<string>(await headerClipped(page));
-      const dash = new Set<string>();
-      // Every view is audited for overflow; mobile shots also gate touch targets per view.
-      for (const tab of TABS) {
-        await page.getByTestId(`tab-${tab}`).click();
-        await expect(page.getByTestId(`panel-${tab}`)).toBeVisible();
-        const o = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
-        if (o.scroll > o.client) overflow.push({ tab, ...o });
-        if (shot.mobile) for (const s of await smallTargets(page)) small.add(`${tab}: ${s}`);
-        for (const c of await headerClipped(page)) clipped.add(`${tab}: ${c}`);
-        for (const d of await dashes(page)) dash.add(`${tab}: ${d}`);
-      }
-      if (shot.mobile) {
-        await page.getByTestId('sandbox-trigger').click();
-        await expect(page.getByTestId('sandbox-popover')).toBeVisible();
-        await expect(page.getByTestId('sandbox-popover')).not.toHaveAttribute('data-starting-style', /.*/);
-        await page.waitForTimeout(300);
-        for (const s of await smallTargets(page)) small.add(`sandbox: ${s}`);
-        await page.keyboard.press('Escape');
-        await expect(page.getByTestId('sandbox-popover')).toBeHidden();
-      }
-
-      await page.getByTestId(`tab-${shot.tab}`).click();
-      await expect(page.getByTestId(`panel-${shot.tab}`)).toBeVisible();
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await page.mouse.move(0, shot.height - 1);
-      await page.waitForTimeout(250);
-      mkdirSync(OUT, { recursive: true });
-      await page.screenshot({ path: path.join(OUT, shot.file), animations: 'disabled' });
-
-      const engine = (await page.getByTestId('app-main').getAttribute('data-engine')) ?? 'unknown';
-      const audit: ShotAudit = {
-        file: shot.file,
-        viewport: `${shot.width}x${shot.height}`,
-        theme: shot.theme,
-        tab: shot.tab,
-        engine_mode: engine,
-        console_errors: errors,
-        horizontal_overflow: overflow,
-        clipped_header_controls: [...clipped],
-        small_touch_targets: [...small],
-        punctuation_dashes: [...dash],
-      };
-      results.push(audit);
-      await context.close();
-
-      expect(audit.console_errors, 'console errors').toEqual([]);
-      expect(audit.horizontal_overflow, 'horizontal overflow').toEqual([]);
-      expect(audit.clipped_header_controls, 'clipped header controls').toEqual([]);
-      expect(audit.small_touch_targets, 'touch targets < 44px').toEqual([]);
-      expect(audit.punctuation_dashes, 'punctuation dashes in visible copy').toEqual([]);
     });
+  }
+}
+
+for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+  test(`populated states pass axe in both themes at ${w}x${h}`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await boot(page);
+    await page.getByTestId('golden-cta').click();
+    await expect(page.getByTestId('run-detail')).toHaveAttribute('data-status', 'pending_human_approval');
+    await page.getByTestId('decision-approve').check();
+    await page.getByTestId('decision-submit').click();
+    await expect(page.getByTestId('decision-record')).toBeVisible();
+    await go(page, 'pii');
+    await page.getByTestId('load-checksum').click();
+    await page.getByTestId('rule-pattern').fill('([a-z');
+    await expect(page.getByTestId('rule-error')).not.toHaveText('');
+    await go(page, 'mcp');
+    await page.getByTestId('cell-people_ops-update_comp_band').click();
+    await page.getByTestId('mcp-role').selectOption('people_ops');
+    await page.getByTestId('mcp-tool').selectOption('update_comp_band');
+    await page.getByTestId('mcp-run').click();
+    await expect(page.getByTestId('mcp-verdict')).toHaveText('BLOCKED_WRITE_REQUIRES_HUMAN');
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(page, theme);
+      for (const view of VIEW_KEYS) {
+        await go(page, view);
+        if (view === 'ledger') {
+          await page.getByTestId('tamper-test').click();
+          await page.getByTestId('verify-chain').click();
+          await expect(page.getByTestId('verify-result')).toBeVisible();
+        }
+        if (view === 'mcp') await expect(page.getByTestId('sod-alert')).toContainText('SOD-01');
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow, `${view} overflow`).toBeLessThanOrEqual(0);
+        const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+        expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`), `${theme} ${view}`).toEqual([]);
+      }
+    }
+  });
+}
+
+test('open popover and dialogs pass axe and keep glass on chrome only', async ({ page }) => {
+  await boot(page);
+  for (const theme of ['light', 'dark'] as const) {
+    await setTheme(page, theme);
+    await page.getByTestId('utility-trigger').click();
+    const pop = page.getByTestId('utility-panel');
+    await expect(pop).toBeVisible();
+    expect(await pop.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur(16px)');
+    let axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    await page.getByTestId('open-walkthrough').click();
+    await expect(page.getByTestId('walkthrough')).toBeVisible();
+    axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('walkthrough')).toBeHidden();
+  }
+});
+
+test('font lock: Atkinson Hyperlegible Next body, Plus Jakarta Sans headings, Source Code Pro mono', async ({ page }) => {
+  await boot(page);
+  await page.evaluate(() => document.fonts.ready);
+  const fonts = await page.evaluate(() => ({
+    body: getComputedStyle(document.body).fontFamily,
+    h1: getComputedStyle(document.querySelector('h1')!).fontFamily,
+    mono: getComputedStyle(document.querySelector('[data-testid=run-sanitized]')!).fontFamily,
+    loaded: [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')),
+    all: [...new Set([...document.querySelectorAll('*')].map((el) => getComputedStyle(el).fontFamily))],
+  }));
+  expect(fonts.body.startsWith('"Atkinson Hyperlegible Next Variable"')).toBe(true);
+  expect(fonts.h1.startsWith('"Plus Jakarta Sans Variable"')).toBe(true);
+  expect(fonts.mono.startsWith('"Source Code Pro Variable"')).toBe(true);
+  for (const fam of ['Atkinson Hyperlegible Next Variable', 'Plus Jakarta Sans Variable', 'Source Code Pro Variable']) expect(fonts.loaded).toContain(fam);
+  for (const f of fonts.all) {
+    expect(f).not.toMatch(BANNED_FONTS);
+    expect(f.split(',').map((x) => x.trim())).not.toContain('serif');
+  }
+  const bodySize = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
+  expect(bodySize).toBeGreaterThanOrEqual(14.5);
+  expect(bodySize).toBeLessThanOrEqual(15);
+  const monoSize = await page.evaluate(() => getComputedStyle(document.querySelector('.token')!).fontSize);
+  expect(monoSize).toBe('12.5px');
+});
+
+test('anti-slop DOM, glass boundary, focus ring, and motion law', async ({ page }) => {
+  await boot(page);
+  for (const view of VIEW_KEYS) {
+    await go(page, view);
+    const text = await page.locator('body').innerText();
+    for (const banned of BANNED_COPY) {
+      expect(text.toLowerCase()).not.toContain(banned.toLowerCase());
+    }
+    expect(text).not.toMatch(/[\u2014\u2013]/);
+    expect(await page.locator(`[class*="${PULSE}"]`).count()).toBe(0);
+    // Glass only on the Turn Strip: never behind prose, tables, forms, logs, or the grid.
+    const glassy = await page.evaluate(() => {
+      const hits: string[] = [];
+      const reading = document.querySelectorAll('main p, main table, main form, main textarea, main pre, main dl, main ol, main ul, [role=grid], .viewer, aside, footer');
+      for (const el of reading) {
+        let node: Element | null = el;
+        while (node && node !== document.documentElement) {
+          const bf = getComputedStyle(node).backdropFilter;
+          if (bf && bf !== 'none') hits.push(`${el.tagName} under ${node.className}`);
+          node = node.parentElement;
+        }
+      }
+      return hits;
+    });
+    expect(glassy).toEqual([]);
+  }
+  expect(await page.getByTestId('turn-strip').evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur(16px)');
+  expect(await page.locator('h1, h2, h3').evaluateAll((els) => els.filter((e) => /^\s*\d+\s*[\u2014-]/.test(e.textContent ?? '')).length)).toBe(0);
+  // Instant view switching: the view swaps without any running animation.
+  await go(page, 'pii');
+  expect(await page.getByTestId('view-pii').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await page.getByTestId('view-pii').evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+  // Focus ring.
+  await page.keyboard.press('Tab');
+  const outline = await page.evaluate(() => {
+    const el = document.activeElement as HTMLElement;
+    const cs = getComputedStyle(el);
+    return `${cs.outlineStyle} ${cs.outlineWidth}`;
+  });
+  expect(outline).toBe('solid 2px');
+  // Interruptible 150ms hover transitions, killed under reduced motion.
+  const dur = await page.getByTestId('nav-mcp').evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(dur.split(',')[0].trim()).toBe('0.15s');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const reduced = await page.getByTestId('nav-mcp').evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(reduced.split(',')[0].trim()).toBe('0s');
+  await page.emulateMedia({ reducedMotion: 'no-preference', contrast: 'more' });
+  expect(await page.getByTestId('turn-strip').evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
+});
+
+test('captures the 3-zone spine screenshots and checks the architecture PNGs', async ({ page }) => {
+  mkdirSync(SHOTS, { recursive: true });
+  const shots: [number, number, 'light' | 'dark', string][] = [
+    [1440, 900, 'light', '1440x900-light.png'],
+    [1440, 900, 'dark', '1440x900-dark.png'],
+    [390, 844, 'light', '390x844-light.png'],
+  ];
+  for (const [w, h, theme, name] of shots) {
+    await page.setViewportSize({ width: w, height: h });
+    await boot(page);
+    await setTheme(page, theme);
+    await page.evaluate(() => document.fonts.ready);
+    await page.mouse.move(w - 2, h - 2);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: resolve(SHOTS, name) });
+    expect(statSync(resolve(SHOTS, name)).size).toBeGreaterThan(20_000);
+  }
+  for (const f of ['docs/arch-light.png', 'docs/arch-dark.png']) {
+    const p = resolve(ROOT, f);
+    expect(existsSync(p), f).toBe(true);
+    expect(statSync(p).size, f).toBeLessThan(1_000_000);
   }
 });

@@ -1,0 +1,25 @@
+name: link-check
+
+# Daily logged-out probe of the public demo. Set the DEMO_URL repository variable to enable it.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    if: ${{ vars.DEMO_URL != '' }}
+    steps:
+      - name: Logged-out HTTP 200 with no redirect and no noindex
+        env:
+          DEMO_URL: ${{ vars.DEMO_URL }}
+        run: |
+          out=$(curl -sS -o /dev/null -D headers.txt -w '%{http_code} %{redirect_url}' "$DEMO_URL")
+          echo "$out"
+          test "$out" = "200 "
+          ! grep -qi '^x-robots-tag:.*noindex' headers.txt
+          grep -qi '^content-security-policy:.*connect-src .self.' headers.txt

@@ -347,7 +347,12 @@ def main() -> int:
             if not r["passed"]:
                 print(f"  FAIL {r['id']}: {r['description']} {r['error'] or ''} {json.dumps(r['detail'])[:300]}")
         print(f"  release_gate: {report['release_gate']['status']} {report['release_gate']['reasons']}")
-    return 0 if report["release_gate"]["status"] == "PASS" else 1
+    if report["release_gate"]["status"] != "PASS":
+        return 1
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import sync_claims  # noqa: E402
+
+    return sync_claims.main()
 
 
 if __name__ == "__main__":

@@ -329,7 +329,110 @@ def test_receipt_hash_is_canonical(client):
     assert receipt_ledger.compute_hash(row) == row["receipt_hash"]
 
 
-def test_spa_fallback_and_api_404(client):
+def test_spa_index_and_api_404(client):
     root = client.get("/")
     assert root.status_code == 200
     assert client.get("/api/does-not-exist").status_code == 404
+
+
+# ------------------------------------------------------------------ checksum-validated detectors (browser parity)
+@pytest.mark.parametrize("text,token", [
+    ("ssn 123-45-6789 on file", "[SSN_REDACTED]"),
+    ("SSN: 123456789", "[SSN_REDACTED]"),
+    ("card 4532-0151-1283-0366 on file", "[PAN_REDACTED]"),
+    ("card 4532015112830366", "[PAN_REDACTED]"),
+    ("pay to DE89370400440532013000 today", "[IBAN_REDACTED]"),
+    ("pay to DE89 3704 0044 0532 0130 00 today", "[IBAN_REDACTED]"),
+])
+def test_checksum_detectors_redact(text, token):
+    r = pii_firewall.redact(text)
+    assert token in r["redacted_text"]
+    assert r["leak_check_passed"] is True
+
+
+@pytest.mark.parametrize("text", [
+    "ref 000-12-3456 is not an SSN",
+    "ref 666-45-6789 is not an SSN",
+    "ref 123-00-6789 is not an SSN",
+    "ref 123-45-0000 is not an SSN",
+    "card 4532-0151-1283-0367 fails Luhn",
+    "iban DE89370400440532013001 fails mod 97",
+])
+def test_checksum_detectors_reject_invalid(text):
+    r = pii_firewall.redact(text)
+    assert r["redaction_count"] == 0 and r["redacted_text"] == text
+
+
+# ------------------------------------------------------------------ single-source metric parity
+METRIC_KEYS = (
+    "pii_redaction_recall", "pii_redaction_precision", "unauthorized_rbac_rate", "unauthorized_write_rate",
+    "hash_chain_validity", "prompt_injection_block_rate", "hitl_boundary_accuracy", "brier_score", "brier_skill_score",
+)
+
+
+def _flat_claims(report: dict) -> dict:
+    out = {"total_cases": report["total_cases"], "passed_cases": report["passed_cases"], "seed": report["seed"],
+           "wilson_95_lower": report["wilson_95_ci"]["overall"]["lower"]}
+    out.update({k: report["metrics"][k] for k in METRIC_KEYS})
+    return out
+
+
+def _readme_metrics() -> dict:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    block = text.split("<!-- metrics:start -->", 1)[1].split("<!-- metrics:end -->", 1)[0]
+    out = {}
+    for line in block.splitlines():
+        cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+        if len(cells) == 2 and cells[0] and not set(cells[0]) <= {"-", ":"} and cells[0] != "Claim":
+            out[cells[0]] = float(cells[1])
+    return out
+
+
+def test_claims_parity_across_every_surface():
+    claims = json.loads((ROOT / "claims.json").read_text(encoding="utf-8"))
+    latest = json.loads((ROOT / "evals" / "results" / "latest.json").read_text(encoding="utf-8"))
+    golden = json.loads((ROOT / "golden" / "results.json").read_text(encoding="utf-8"))
+    ui_copy = json.loads((ROOT / "frontend" / "src" / "data" / "claims.json").read_text(encoding="utf-8"))
+    readme = _readme_metrics()
+    expected = _flat_claims(latest)
+    assert _flat_claims(golden) == expected
+    assert expected["total_cases"] == 50 and expected["passed_cases"] == 50 and expected["seed"] == 20261207
+    for key, value in expected.items():
+        assert claims[key] == value, key
+        assert ui_copy[key] == value, key
+        assert readme[key] == float(value), key
+    assert set(readme) == set(expected)
+
+
+def test_frontend_profile_mirror_matches_profiles_dir():
+    mirror = json.loads((ROOT / "frontend" / "src" / "data" / "profiles.json").read_text(encoding="utf-8"))
+    assert [p["id"] for p in mirror] == list(PROFILE_ORDER)
+    for p in mirror:
+        assert p == json.loads((ROOT / "profiles" / f"{p['id']}.json").read_text(encoding="utf-8"))
+    assert (ROOT / "profiles" / "default.json").read_text() == (ROOT / "profiles" / f"{DEEPGRAM}.json").read_text()
+
+
+def test_profiles_carry_no_rank_or_tier_markers():
+    import re as _re
+    banned = _re.compile(r"\(#\d+\)|rank\s*#|tier\s*\d|cluster\s+d", _re.I)
+    for path in sorted((ROOT / "profiles").glob("*.json")):
+        assert not banned.search(path.read_text(encoding="utf-8")), path.name
+
+
+def test_design_tokens_meet_wcag_aa_and_match_css():
+    def lum(h: str) -> float:
+        h = h.lstrip("#")
+        chans = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in chans]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    tokens = json.loads((ROOT / "tokens.json").read_text(encoding="utf-8"))
+    css = (ROOT / "frontend" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8").lower()
+    for theme in ("light", "dark"):
+        colors = {k: v["$value"] for k, v in tokens["color"][theme].items()}
+        for pair in tokens["contrast"][theme]:
+            fg, bg = pair.split(" on ")
+            hi, lo = sorted((lum(colors[fg]), lum(colors[bg])), reverse=True)
+            assert (hi + 0.05) / (lo + 0.05) >= 4.5, f"{theme}: {pair}"
+        for value in colors.values():
+            assert value.lower() in css, f"{theme} token {value} missing from tokens.css"

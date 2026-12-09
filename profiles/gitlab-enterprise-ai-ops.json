@@ -1,7 +1,7 @@
 {
   "id": "gitlab-enterprise-ai-ops",
   "name": "GitLab Enterprise AI Ops",
-  "company_target": "GitLab (#18)",
+  "company_target": "Enterprise AI Operations",
   "domain_archetype": "Enterprise AI Ops",
   "tagline": "Diagnose-before-you-build bottleneck router that says 'No AI needed' when a deterministic rule wins.",
   "default_role": "people_ops",

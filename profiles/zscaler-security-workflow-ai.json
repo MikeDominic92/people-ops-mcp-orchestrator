@@ -1,7 +1,7 @@
 {
   "id": "zscaler-security-workflow-ai",
   "name": "Zscaler Security Workflow AI",
-  "company_target": "Zscaler (#14)",
+  "company_target": "Security Workflow Automation",
   "domain_archetype": "Security Workflow Automation",
   "tagline": "Cross-team access request triage with strict RBAC tool denial and zero-PII audit receipts.",
   "default_role": "people_ops",

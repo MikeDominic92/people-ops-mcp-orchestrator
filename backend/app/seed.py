@@ -138,7 +138,7 @@ def _runs(emps: list[dict[str, Any]], rng: random.Random) -> list[dict[str, Any]
              input_text=profiles["deepgram-people-ai-ops"]["no_ai_sample_prompt"], decision=None),
         dict(profile_id="gitlab-enterprise-ai-ops", actor_role="hiring_manager", title="Interview loop rescheduling plan",
              input_text=f"Candidate {e[11]['emp_id']} is at stage {e[11]['interview_stage']}; recruiter line {e[11]['phone']}. Propose a rescheduling plan for the hiring panel.",
-             decision=("edit", "hiring_manager", "Synthetic Reviewer E", "Add backup interviewer from platform team.")),
+             decision=("edit", "hiring_manager", "Synthetic Reviewer E", "Add a secondary interviewer from the platform team.")),
     ]
 
 

@@ -1,135 +1,273 @@
-import { Ban, CheckCircle2, Lock, PlayCircle } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { Card, JsonBlock, Pill, SectionHeader } from '../components/ui';
-import { api } from '../lib/api';
-import { ms, shortHash, timeOf } from '../lib/format';
-import type { Invocation, McpToolsResponse, Profile } from '../lib/types';
-import { ROLE_LABEL, ROLES } from '../lib/types';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { BASELINE, cellKey, conflictedCells, effective, nextOverride, ROLES, SOD_RULES, sodViolations, TOOLS, type Overrides } from '../engine/rbac';
+import { engine, type Snapshot } from '../engine/store';
+import type { CellOverride, Invocation, Role, ToolName } from '../engine/types';
 
-function toolStatus(t: { mode: string; allowed: boolean }) {
-  if (t.mode === 'write_blocked') return { tone: 'block' as const, label: 'Write Blocked' };
-  return t.allowed ? { tone: 'pass' as const, label: 'Allowed' } : { tone: 'block' as const, label: 'Denied' };
+const MODE_LABEL: Record<string, string> = { read_only: 'read only', propose_only: 'propose only', sensitive_read: 'sensitive read', write: 'write' };
+
+function stateLabel(o: CellOverride | undefined, inherited: boolean) {
+  if (o === 'grant') return 'Granted';
+  if (o === 'revoke') return 'Revoked';
+  return inherited ? 'Inherited: allowed' : 'Inherited: denied';
 }
 
-const SAMPLE_ARGS: Record<string, unknown> = {
-  hris_read_onboarding_status: { employee_ref: 'EMP-1042' },
-  ats_read_interview_stage: { candidate_ref: 'CAND-007' },
-  kb_search_people_policy: { query: 'Day-1 onboarding checklist' },
-  workflow_propose_checklist: { workflow: 'new_hire_onboarding' },
-  hris_write_compensation_direct: { employee_ref: 'EMP-1042', new_base: '$190,000' },
-};
+export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) => void }) {
+  const violations = useMemo(() => sodViolations(snap.overrides), [snap.overrides]);
+  const conflicts = useMemo(() => conflictedCells(violations), [violations]);
+  return (
+    <section aria-labelledby="mcp-title" className="view" data-testid="view-mcp">
+      <h1 id="mcp-title">RBAC Permission Grid</h1>
+      <p className="lead">
+        Decide which role may call which MCP tool. Untouched cells inherit the baseline and show as mixed. Arrow keys move between cells; Space or
+        Enter cycles inherited, granted, revoked. Every change is written to the receipt chain.
+      </p>
+      <RbacGrid overrides={snap.overrides} conflicts={conflicts} />
+      <div role="alert" className={violations.length ? 'sod-alert sod-alert-on' : 'sod-alert'} data-testid="sod-alert">
+        {violations.length > 0 && (
+          <>
+            <p className="sod-alert-title">Separation-of-duties conflict</p>
+            <ul>
+              {violations.map((v) => (
+                <li key={`${v.rule}:${v.role}:${v.tools.join()}`}>{v.message}</li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+      <details className="details">
+        <summary>Separation-of-duties rules</summary>
+        <ul className="plain">
+          {SOD_RULES.map((r) => (
+            <li key={r.id}>
+              <span className="mono">{r.id}</span> {r.text}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <McpRunner snap={snap} notify={notify} />
+    </section>
+  );
+}
 
-export function McpView({ profile, version, onChanged }: { profile: Profile; version: number; onChanged: () => void }) {
-  const [role, setRole] = useState<string>(profile.default_role);
-  const [data, setData] = useState<McpToolsResponse | null>(null);
-  const [last, setLast] = useState<Invocation | null>(null);
-  const [busy, setBusy] = useState('');
+function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, onCycle, onKey, register }: {
+  role: Role; tool: ToolName; override: CellOverride | undefined; inherited: boolean; invalid: boolean; active: boolean;
+  onFocusCell: () => void; onCycle: () => void; onKey: (e: KeyboardEvent<HTMLInputElement>) => void; register: (el: HTMLInputElement | null) => void;
+}) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.indeterminate = override === undefined;
+  }, [override]);
+  const label = stateLabel(override, inherited);
+  const roleLabel = ROLES.find((r) => r.id === role)!.label;
+  return (
+    <td role="gridcell" className={invalid ? 'cell cell-invalid' : 'cell'} aria-invalid={invalid ? true : undefined} data-cell={cellKey(role, tool)}>
+      <label className="cell-inner">
+        <input
+          ref={(el) => {
+            ref.current = el;
+            register(el);
+          }}
+          type="checkbox"
+          className="cell-box"
+          checked={override === 'grant'}
+          aria-checked={override === undefined ? 'mixed' : override === 'grant'}
+          aria-invalid={invalid ? true : undefined}
+          aria-label={`${roleLabel} on ${tool}: ${label}${invalid ? ', separation-of-duties conflict' : ''}`}
+          tabIndex={active ? 0 : -1}
+          onFocus={onFocusCell}
+          onClick={onCycle}
+          onChange={() => undefined}
+          onKeyDown={onKey}
+          data-testid={`cell-${role}-${tool}`}
+          data-state={override ?? 'inherit'}
+          data-effective={effective({ [cellKey(role, tool)]: override } as Overrides, role, tool) ? 'allow' : 'deny'}
+        />
+        <span className="cell-state" aria-hidden="true">{label}</span>
+      </label>
+    </td>
+  );
+}
 
-  useEffect(() => {
-    api.tools(role).then(setData).catch(() => undefined);
-  }, [role, version]);
+function RbacGrid({ overrides, conflicts }: { overrides: Overrides; conflicts: Set<string> }) {
+  const [pos, setPos] = useState<[number, number]>([0, 0]);
+  const refs = useRef<(HTMLInputElement | null)[][]>(ROLES.map(() => TOOLS.map(() => null)));
+  const rows = ROLES.length;
+  const cols = TOOLS.length;
 
-  async function invoke(tool: string) {
-    setBusy(tool);
-    try {
-      const inv = await api.invoke(role, tool, SAMPLE_ARGS[tool] ?? {}, profile.id);
-      setLast(inv);
-      onChanged();
-    } finally {
-      setBusy('');
+  const move = (r: number, c: number) => {
+    const nr = Math.max(0, Math.min(rows - 1, r));
+    const nc = Math.max(0, Math.min(cols - 1, c));
+    setPos([nr, nc]);
+    refs.current[nr][nc]?.focus();
+  };
+
+  const cycle = (role: Role, tool: ToolName) => {
+    void engine.setOverride(role, tool, nextOverride(overrides[cellKey(role, tool)]));
+  };
+
+  const onKey = (r: number, c: number) => (e: KeyboardEvent<HTMLInputElement>) => {
+    const map: Record<string, () => void> = {
+      ArrowUp: () => move(r - 1, c),
+      ArrowDown: () => move(r + 1, c),
+      ArrowLeft: () => move(r, c - 1),
+      ArrowRight: () => move(r, c + 1),
+      Home: () => (e.ctrlKey ? move(0, 0) : move(r, 0)),
+      End: () => (e.ctrlKey ? move(rows - 1, cols - 1) : move(r, cols - 1)),
+      Enter: () => cycle(ROLES[r].id, TOOLS[c].name),
+    };
+    const fn = map[e.key];
+    if (fn) {
+      e.preventDefault();
+      fn();
     }
-  }
+  };
 
   return (
-    <div className="space-y-5">
-      <Card testId="mcp-matrix" labelledBy="mcp-h">
-        <SectionHeader description="Read first MCP registry. RBAC is enforced before any call." title="Tool capability matrix" id="mcp-h" />
-        <div className="flex flex-wrap items-center gap-2 mb-4" role="radiogroup" aria-label="Active role">
-          <span className="label !mb-0 mr-1">Live role:</span>
-          {ROLES.map((r) => (
-            <button key={r} type="button" role="radio" aria-checked={role === r} className={`btn text-[13px] ${role === r ? 'btn-primary' : ''}`} onClick={() => setRole(r)} data-testid={`role-${r}`}>
-              <span className="mono">{r}</span>
-            </button>
-          ))}
-        </div>
-        <ul className="divide-y divide-line border-y border-line" data-testid="mcp-tools">
-          {(data?.tools ?? []).map((t) => {
-            const st = toolStatus(t);
-            return (
-              <li key={t.name} className="py-3 grid grid-cols-1 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto_auto] gap-x-4 gap-y-2 items-center" data-testid={`tool-row-${t.name}`} data-status={st.label.toUpperCase()}>
-                <div className="min-w-0">
-                  <div className="mono text-[13.5px] font-semibold break-all">{t.name}</div>
-                  <div className="text-[13px] text-ink-2 mt-0.5">{t.description}</div>
-                </div>
-                <div className="min-w-0 text-[12.5px]">
-                  <div className="flex flex-wrap gap-1.5 items-center">
-                    <Pill tone="neutral"><Lock size={11} aria-hidden /> <span className="mono normal-case tracking-normal">{t.scope}</span></Pill>
-                  </div>
-                  <div className="mt-1 text-ink-2">mode: <span className="mono">{t.mode}</span> · roles: {t.allowed_roles.length ? t.allowed_roles.map((r) => ROLE_LABEL[r] ?? r).join(', ') : 'none (human-only)'}</div>
-                </div>
-                <span className={`pill pill-${st.tone} justify-self-start`} data-testid={`tool-status-${t.name}`}>
-                  {st.tone === 'pass' ? <CheckCircle2 size={12} aria-hidden /> : <Ban size={12} aria-hidden />} {st.label}
-                </span>
-                <button type="button" className="btn text-[13px] justify-self-start" onClick={() => invoke(t.name)} disabled={busy === t.name} data-testid={`invoke-${t.name}`}>
-                  <PlayCircle size={16} aria-hidden /> Simulate Invoke
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <Card className="lg:col-span-7" testId="mcp-result" labelledBy="inv-h">
-          <SectionHeader description="Live invocation result" title={last ? last.tool_name : 'Invoke a tool to see the verdict'} id="inv-h">
-            {last && (
-              <span className={`pill ${last.decision === 'ALLOW' ? 'pill-pass' : 'pill-block'}`} data-testid="inv-decision">
-                {last.decision === 'ALLOW' ? 'ALLOWED' : 'DENIED'} · {last.http_equivalent}
-              </span>
-            )}
-          </SectionHeader>
-          {!last ? (
-            <p className="text-[14px] text-ink-2">Try <span className="mono">hiring_manager</span> → <span className="mono">hris_read_onboarding_status</span> for a deterministic 403, or any role → <span className="mono">hris_write_compensation_direct</span>.</p>
-          ) : (
-            <div className="space-y-3 text-[14px]">
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="well p-2.5"><dt className="meta-label">Role</dt><dd className="mono mt-0.5">{last.role}</dd></div>
-                <div className="well p-2.5"><dt className="meta-label">Policy rule</dt><dd className="mono mt-0.5" data-testid="inv-rule">{last.policy_rule}</dd></div>
-              </dl>
-              <p className="text-ink-2" data-testid="inv-reason">{last.reason}</p>
-              <div className="well p-2.5">
-                <div className="meta-label mb-1">SHA-256 receipt</div>
-                <div className="hash" data-testid="inv-receipt-hash">{last.receipt_hash}</div>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div><div className="label">Redacted arguments</div><JsonBlock value={last.redacted_arguments} /></div>
-                <div><div className="label">Result</div><JsonBlock value={last.result} /></div>
-              </div>
-              <div className="text-[12.5px] text-ink-2 num">{last.invocation_id} · {ms(last.duration_ms)} · {timeOf(last.timestamp)}</div>
-            </div>
-          )}
-        </Card>
-
-        <Card className="lg:col-span-5" testId="mcp-audit" labelledBy="audit-h">
-          <SectionHeader description="Every allow and deny is logged." title="Audit trail" id="audit-h" />
-          <ul className="border-y border-line rule-y">
-            {(data?.recent_invocations ?? []).length === 0 && <li className="text-[13.5px] text-ink-2 py-3">No invocations yet this session.</li>}
-            {(data?.recent_invocations ?? []).slice(0, 8).map((i) => (
-              <li key={i.invocation_id} className="py-2.5 text-[13px]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="mono font-medium break-all">{i.tool_name}</span>
-                  <span className={`pill ${i.decision === 'ALLOW' ? 'pill-pass' : 'pill-block'}`}>{i.decision}</span>
-                </div>
-                <div className="mt-1 text-ink-2 flex flex-wrap gap-x-3">
-                  <span className="mono">{i.role}</span>
-                  <span className="mono">{i.policy_rule}</span>
-                  <span className="mono num">{shortHash(i.receipt_hash, 10)}</span>
-                </div>
-              </li>
+    <div className="grid-wrap">
+      <table role="grid" className="rbac" aria-label="Role by MCP tool permissions" aria-rowcount={rows + 1} aria-colcount={cols + 1} data-testid="rbac-grid">
+        <thead>
+          <tr role="row">
+            <th scope="col" role="columnheader" className="rbac-corner">Role</th>
+            {TOOLS.map((t) => (
+              <th key={t.name} scope="col" role="columnheader">
+                <span className="tool-name mono">{t.name.split('_').join('_​')}</span>
+                <span className="tool-mode">{MODE_LABEL[t.mode]}</span>
+              </th>
             ))}
-          </ul>
-        </Card>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {ROLES.map((role, r) => (
+            <tr key={role.id} role="row">
+              <th scope="row" role="rowheader" className="rbac-role">
+                {role.label}
+                <span className="role-id mono">{role.id}</span>
+              </th>
+              {TOOLS.map((tool, c) => (
+                <Cell
+                  key={tool.name}
+                  role={role.id}
+                  tool={tool.name}
+                  override={overrides[cellKey(role.id, tool.name)]}
+                  inherited={BASELINE[role.id][tool.name]}
+                  invalid={conflicts.has(cellKey(role.id, tool.name))}
+                  active={pos[0] === r && pos[1] === c}
+                  onFocusCell={() => setPos([r, c])}
+                  onCycle={() => cycle(role.id, tool.name)}
+                  onKey={onKey(r, c)}
+                  register={(el) => {
+                    refs.current[r][c] = el;
+                  }}
+                />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => void }) {
+  const [role, setRole] = useState<Role>('hiring_manager');
+  const [tool, setTool] = useState<ToolName>('read_hris_profile');
+  const [args, setArgs] = useState('{"employee": "EMP-1042", "fields": ["start_date", "manager"]}');
+  const [busy, setBusy] = useState(false);
+  const [last, setLast] = useState<Invocation | null>(null);
+
+  const run = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const inv = await engine.invokeTool(role, tool, args);
+      setLast(inv);
+      notify(`${inv.verdict} for ${inv.role} calling ${inv.tool}. Receipt #${inv.receipt_seq} appended.`);
+    } catch (ex) {
+      notify(`Tool call failed: ${(ex as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="subsection" aria-labelledby="runner-title" data-testid="mcp-runner">
+      <h2 id="runner-title">Test Tool Call as Role</h2>
+      <p className="muted">The runner reads the live grid above, then applies the write boundary, an 8-calls-per-minute rate limit, and the prompt-injection gate.</p>
+      <form onSubmit={run} className="runner-form">
+        <div className="runner-row">
+          <div>
+            <label htmlFor="mcp-role" className="field-label">Actor role</label>
+            <select id="mcp-role" className="select" value={role} onChange={(e) => setRole(e.target.value as Role)} data-testid="mcp-role">
+              {ROLES.map((r) => (
+                <option key={r.id} value={r.id}>{r.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="mcp-tool" className="field-label">MCP tool</label>
+            <select id="mcp-tool" className="select" value={tool} onChange={(e) => setTool(e.target.value as ToolName)} data-testid="mcp-tool">
+              {TOOLS.map((t) => (
+                <option key={t.name} value={t.name}>{t.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <label htmlFor="mcp-args" className="field-label">Arguments (JSON or text)</label>
+        <textarea id="mcp-args" className="textarea mono-input" rows={3} defaultValue={args} onInput={(e) => setArgs(e.currentTarget.value)} spellCheck={false} autoComplete="off" data-testid="mcp-args" />
+        <button type="submit" className="btn btn-primary" disabled={busy} data-testid="mcp-run">
+          Run MCP Tool Call
+        </button>
+      </form>
+      {last && <InvocationResult inv={last} />}
+      {snap.invocations.length > 0 && (
+        <details className="details">
+          <summary>Recent tool calls ({snap.invocations.length})</summary>
+          <table className="table">
+            <caption className="sr-only">Recent MCP tool calls</caption>
+            <thead>
+              <tr>
+                <th scope="col">Receipt</th>
+                <th scope="col">Role</th>
+                <th scope="col">Tool</th>
+                <th scope="col">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              {snap.invocations.slice(0, 10).map((i) => (
+                <tr key={i.id}>
+                  <td className="num mono">#{i.receipt_seq}</td>
+                  <td>{i.role}</td>
+                  <td className="mono">{i.tool}</td>
+                  <td className="mono">{i.verdict}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function InvocationResult({ inv }: { inv: Invocation }) {
+  const tone = inv.verdict === 'ALLOW_READ_ONLY' ? 'done' : inv.verdict === 'RATE_LIMITED' ? 'you' : 'blocked';
+  return (
+    <div className="result" aria-live="polite" data-testid="mcp-result">
+      <p>
+        <span className={`chip chip-${tone} mono`} data-testid="mcp-verdict">{inv.verdict}</span> <span data-testid="mcp-reason">{inv.reason}</span>
+      </p>
+      <dl className="facts span-facts" data-testid="mcp-span">
+        <div><dt>trace_id</dt><dd className="mono" data-testid="span-trace">{inv.span.trace_id}</dd></div>
+        <div><dt>span_id</dt><dd className="mono">{inv.span.span_id}</dd></div>
+        <div><dt>duration_ms</dt><dd className="mono num">{inv.span.duration_ms.toFixed(2)}</dd></div>
+        <div><dt>policy_rule</dt><dd className="mono" data-testid="span-rule">{inv.policy_rule}</dd></div>
+        <div><dt>sod_conflict</dt><dd className="mono" data-testid="span-sod">{inv.sod_conflict.join(', ') || 'none'}</dd></div>
+        <div><dt>receipt</dt><dd className="mono num">#{inv.receipt_seq}</dd></div>
+      </dl>
+      <h3>Arguments after the firewall</h3>
+      <pre className="sanitized">{inv.sanitized_args || ' '}</pre>
+      <h3>Tool result</h3>
+      <pre className="sanitized">{JSON.stringify(inv.result, null, 2)}</pre>
     </div>
   );
 }

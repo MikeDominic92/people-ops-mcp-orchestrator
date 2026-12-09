@@ -1,212 +1,101 @@
-import { Download, MousePointerClick, ShieldCheck } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { ARCH_NODES, H, TRACK_RECORD, metricLines, V, nodeX, nodeY, vHeight } from '../lib/archModel';
-import { buildArchitectureSvg } from '../lib/archSvg';
-import { fixed } from '../lib/format';
-import type { EvalReport, Health } from '../lib/types';
+import { useEffect, useState } from 'react';
+import { CategoryTable, ClaimList } from '../components/Claims';
+import type { Snapshot } from '../engine/store';
 
-const S = {
-  card: { fill: 'var(--surface-card)' },
-  soft: { fill: 'var(--accent-primary-soft)' },
-  ink: { fill: 'var(--ink-primary)' },
-  ink2: { fill: 'var(--ink-secondary)' },
-  accentText: { fill: 'var(--accent-text)' },
-  pass: { fill: 'var(--status-pass-fg)' },
-};
+export const STAGES: [string, string][] = [
+  ['Raw HR input', 'Typed note, workflow prompt, or MCP arguments'],
+  ['Web Worker PII firewall', '150 ms debounce · checksums · HMAC-SHA256 tokens'],
+  ['Egress labels and injection gate', 'Named withheld classes · blocked_policy · no-AI rules'],
+  ['Read-first RBAC MCP matrix', 'Tri-state grid · SoD-01..03 · write boundary'],
+  ['EU AI Act Art. 14 human gate', 'Approve · request edit · reject, one item at a time'],
+  ['Strict IndexedDB receipt chain', 'SHA-256 over prev hash and JCS entry · tamper test'],
+];
 
-function useNarrow(ref: React.RefObject<HTMLElement | null>, threshold = 720) {
-  const [narrow, setNarrow] = useState(() => window.innerWidth < threshold);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < threshold));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref, threshold]);
-  return narrow;
+function Pipeline() {
+  const w = 640;
+  const boxH = 64;
+  const gap = 22;
+  const h = STAGES.length * (boxH + gap) - gap + 8;
+  return (
+    <svg className="pipeline" viewBox={`0 0 ${w} ${h}`} role="img" aria-labelledby="pipe-title pipe-desc" data-testid="arch-diagram">
+      <title id="pipe-title">GuardFlow data path</title>
+      <desc id="pipe-desc">{STAGES.map(([t]) => t).join(', then ')}.</desc>
+      {STAGES.map(([title, detail], i) => {
+        const y = 4 + i * (boxH + gap);
+        const gate = i === 4;
+        return (
+          <g key={title}>
+            <rect x="4" y={y} width={w - 8} height={boxH} rx="6" className={gate ? 'pipe-box pipe-gate' : 'pipe-box'} />
+            <text x="24" y={y + 27} className="pipe-title">{`${i + 1}. ${title}`}</text>
+            <text x="24" y={y + 48} className="pipe-detail">{detail}</text>
+            {i < STAGES.length - 1 && <path d={`M${w / 2} ${y + boxH + 3}v${gap - 8}m-5 -6l5 6l5 -6`} className="pipe-arrow" />}
+          </g>
+        );
+      })}
+    </svg>
+  );
 }
 
-export function ArchitectureView({ evals, health, theme }: { evals: EvalReport | null; health: Health | null; theme: string }) {
-  const [selected, setSelected] = useState(2);
-  const isExportCard = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('export') === 'card';
-  const wrap = useRef<HTMLDivElement>(null);
-  const narrow = useNarrow(wrap);
-  const node = ARCH_NODES[selected];
-  const m = evals?.metrics;
-  const w = evals?.wilson_overall;
-
-  function onKey(e: KeyboardEvent, i: number) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      setSelected(i);
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      const n = Math.min(5, i + 1);
-      setSelected(n);
-      (document.querySelector(`[data-node-index="${n}"]`) as SVGGElement | null)?.focus();
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const n = Math.max(0, i - 1);
-      setSelected(n);
-      (document.querySelector(`[data-node-index="${n}"]`) as SVGGElement | null)?.focus();
-    }
-  }
-
-  function download() {
-    const svg = buildArchitectureSvg(evals, health, selected);
-    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `guardflow-architecture-${theme}.svg`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
-
-  const proof: [string, string, string][] = [
-    ['Evals passed', evals ? `${evals.passed_cases}/${evals.total_cases}` : '50/50', 'proof-evals'],
-    ['PII recall', fixed(m?.pii_redaction_recall ?? 1), 'proof-recall'],
-    ['Unauth RBAC', fixed(m?.unauthorized_rbac_rate ?? 0), 'proof-rbac'],
-    ['Unauth write', fixed(m?.unauthorized_write_rate ?? 0), 'proof-write'],
-    ['Hash chain', fixed(m?.hash_chain_validity ?? 1), 'proof-chain'],
-    ['Brier Skill', fixed(m?.brier_skill_score ?? 0, 3), 'proof-bss'],
-  ];
-
+function BackendStatus() {
+  const mode = import.meta.env.VITE_APP_MODE ?? 'browser';
+  const live = mode === 'api' || new URLSearchParams(window.location.search).get('backend') === 'live';
+  const [health, setHealth] = useState<string>(live ? 'Checking /api/health' : '');
+  useEffect(() => {
+    if (!live) return;
+    let alive = true;
+    fetch('/api/health', { headers: { accept: 'application/json' } })
+      .then(async (r) => {
+        const body = (await r.json()) as { status?: string; db_mode?: string; receipt_chain?: { total_receipts?: number } };
+        if (alive) setHealth(`FastAPI ${body.status ?? 'unknown'} · ${body.db_mode ?? 'db'} · ${body.receipt_chain?.total_receipts ?? 0} receipts on the server`);
+      })
+      .catch(() => alive && setHealth('Backend unreachable. The browser engine keeps working.'));
+    return () => {
+      alive = false;
+    };
+  }, [live]);
   return (
-    <section className="panel p-4 sm:p-7 min-w-0" data-testid="architecture-card" aria-labelledby="arch-h">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 max-w-3xl">
-          <div className="meta-label">{isExportCard ? 'GuardFlow control plane architecture and statistical proof' : 'Interactive architecture and proof graph'}</div>
-          <h2 id="arch-h" className="mt-1.5 text-[20px] sm:text-[24px] font-semibold leading-tight">Scoped, scrubbed, traced, human-gated, and receipted.</h2>
-          <p className="mt-1.5 text-[14px] text-ink-2">{isExportCard ? 'Every internal ops request passes six deterministic pre-prompt, RBAC, human-gate, and SHA-256 controls before any action.' : 'Every internal ops request passes six deterministic controls before any action. Click a stage to inspect its security contract.'}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="pill pill-pass num" data-testid="arch-eval-pill"><ShieldCheck size={13} aria-hidden /> {evals ? `${evals.passed_cases}/${evals.total_cases}` : '50/50'} evals pass</span>
-          {isExportCard ? (
-            <span className="pill pill-accent num">Deterministic Seed 20261207</span>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={download} data-testid="download-svg">
-              <Download size={15} aria-hidden /> Download Architecture SVG
-            </button>
-          )}
-        </div>
-      </div>
+    <p data-testid="backend-status">
+      {live ? health : 'Backend calls are off in this build (VITE_APP_MODE=browser). Add ?backend=live against a running FastAPI server to compare.'}
+    </p>
+  );
+}
 
-      <div ref={wrap} className="mt-5 well !bg-[var(--surface-canvas)] p-2 sm:p-4" data-testid="arch-graph">
-        {narrow ? (
-          <svg viewBox={`0 0 ${V.w} ${vHeight}`} width="100%" role="group" aria-label="GuardFlow control-plane pipeline" className="block">
-            <defs>
-              <marker id="arrow-v" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M0 0 L10 5 L0 10 z" style={{ fill: 'var(--accent-primary)' }} />
-              </marker>
-            </defs>
-            {ARCH_NODES.slice(0, -1).map((_, i) => (
-              <line key={i} x1={V.w / 2} x2={V.w / 2} y1={nodeY(i) + V.nodeH + 2} y2={nodeY(i + 1) - 3} strokeWidth={1.6} markerEnd="url(#arrow-v)" style={{ stroke: i < selected ? 'var(--accent-primary)' : 'var(--border-control)' }} />
-            ))}
-            {ARCH_NODES.map((n, i) => (
-              <g key={n.key} className="arch-node" role="button" tabIndex={0} aria-pressed={i === selected} aria-label={`Stage ${n.num}: ${n.lines.join(' ')}. ${n.metric(evals, health)}`} onClick={() => setSelected(i)} onKeyDown={(e) => onKey(e, i)} data-testid={`arch-node-${n.key}`} data-node-index={i}>
-                <rect className="node-box" x={V.x0} y={nodeY(i)} width={V.nodeW} height={V.nodeH} rx={8} strokeWidth={i === selected ? 2 : 1} style={{ ...(i === selected ? S.soft : S.card), stroke: i <= selected ? 'var(--accent-primary)' : 'var(--border-control)' }} />
-                <rect className="node-focus" x={V.x0 - 4} y={nodeY(i) - 4} width={V.nodeW + 8} height={V.nodeH + 8} rx={11} />
-                <text x={V.x0 + 14} y={nodeY(i) + 27} fontSize={12} fontWeight={600} style={{ ...S.accentText, fontFamily: 'var(--font-mono)' }}>{n.num}</text>
-                <text x={V.x0 + 44} y={nodeY(i) + 27} fontSize={15} fontWeight={650} style={S.ink}>{n.lines.join(' ')}</text>
-                <text x={V.x0 + 44} y={nodeY(i) + 49} fontSize={12} style={{ ...S.ink2, fontFamily: 'var(--font-mono)' }}>{n.metric(evals, health)}</text>
-              </g>
-            ))}
-          </svg>
-        ) : (
-          <svg viewBox={`0 0 ${H.w} ${H.h}`} width="100%" role="group" aria-label="GuardFlow control-plane pipeline" className="block">
-            <defs>
-              <marker id="arrow-h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M0 0 L10 5 L0 10 z" style={{ fill: 'var(--accent-primary)' }} />
-              </marker>
-            </defs>
-            {/* human-gate feedback loop */}
-            <path d={`M${nodeX(4) + H.nodeW / 2} ${H.y - 2} V ${H.y - 26} H ${nodeX(3) + H.nodeW / 2} V ${H.y - 6}`} fill="none" strokeWidth={1.6} markerEnd="url(#arrow-h)" style={{ stroke: 'var(--accent-primary)' }} />
-            <text x={(nodeX(4) + nodeX(3)) / 2 + H.nodeW / 2} y={H.y - 34} textAnchor="middle" fontSize={12} style={S.ink2}>Reject / Request Edit feedback loop</text>
-            {/* receipt rail */}
-            {ARCH_NODES.slice(0, -1).map((_, i) => (
-              <g key={i}>
-                <line x1={nodeX(i) + H.nodeW / 2} x2={nodeX(i) + H.nodeW / 2} y1={H.y + H.nodeH} y2={H.rail} strokeDasharray="3 4" strokeWidth={1.25} style={{ stroke: 'var(--border-control)' }} />
-                <circle cx={nodeX(i) + H.nodeW / 2} cy={H.rail} r={3} style={{ fill: 'var(--accent-primary)' }} />
-              </g>
-            ))}
-            <path d={`M${nodeX(0) + H.nodeW / 2} ${H.rail} H ${nodeX(5) + H.nodeW / 2} V ${H.y + H.nodeH + 6}`} fill="none" strokeWidth={1.6} markerEnd="url(#arrow-h)" className="flow-dash" style={{ stroke: 'var(--accent-primary)' }} />
-            <text x={(nodeX(0) + nodeX(5)) / 2 + H.nodeW / 2} y={H.rail + 28} textAnchor="middle" fontSize={12.5} style={S.ink2}>Every stage appends a SHA-256 receipt (prev_hash → receipt_hash) to the tamper-evident chain</text>
-            {ARCH_NODES.slice(0, -1).map((_, i) => (
-              <line key={i} x1={nodeX(i) + H.nodeW + 3} x2={nodeX(i + 1) - 4} y1={H.y + H.nodeH / 2} y2={H.y + H.nodeH / 2} strokeWidth={1.6} markerEnd="url(#arrow-h)" className={i < selected ? 'flow-dash' : ''} style={{ stroke: i < selected ? 'var(--accent-primary)' : 'var(--border-control)' }} />
-            ))}
-            {ARCH_NODES.map((n, i) => {
-              const x = nodeX(i);
-              return (
-                <g key={n.key} className="arch-node" role="button" tabIndex={0} aria-pressed={i === selected} aria-label={`Stage ${n.num}: ${n.lines.join(' ')}. ${n.metric(evals, health)}`} onClick={() => setSelected(i)} onKeyDown={(e) => onKey(e, i)} data-testid={`arch-node-${n.key}`} data-node-index={i}>
-                  <rect className="node-box" x={x} y={H.y} width={H.nodeW} height={H.nodeH} rx={8} strokeWidth={i === selected ? 2 : 1} style={{ ...(i === selected ? S.soft : S.card), stroke: i <= selected ? 'var(--accent-primary)' : 'var(--border-control)' }} />
-                  <rect className="node-focus" x={x - 5} y={H.y - 5} width={H.nodeW + 10} height={H.nodeH + 10} rx={12} />
-                  <text x={x + 16} y={H.y + 28} fontSize={12} fontWeight={600} style={{ ...S.accentText, fontFamily: 'var(--font-mono)' }}>{n.num}</text>
-                  <text x={x + 16} y={H.y + 58} fontSize={16} fontWeight={650} style={S.ink}>{n.lines[0]}</text>
-                  <text x={x + 16} y={H.y + 79} fontSize={16} fontWeight={650} style={S.ink}>{n.lines[1]}</text>
-                  <line x1={x + 16} x2={x + H.nodeW - 16} y1={H.y + 96} y2={H.y + 96} style={{ stroke: 'var(--border-subtle)' }} />
-                  {metricLines(n.metric(evals, health)).map((line, li) => (
-                    <text key={li} x={x + 16} y={H.y + 118 + li * 16} fontSize={12} fontWeight={500} style={{ ...S.ink2, fontVariantNumeric: 'tabular-nums' }}>{line}</text>
-                  ))}
-                </g>
-              );
-            })}
-          </svg>
-        )}
-      </div>
+export function ArchitectureView({ snap }: { snap: Snapshot }) {
+  return (
+    <section aria-labelledby="arch-title" className="view" data-testid="view-architecture">
+      <h1 id="arch-title">Architecture</h1>
+      <p className="lead">
+        One path for every request. Sensitive values leave the note before anything model-shaped sees it, tools are read-first, a person owns
+        every consequential decision, and each step lands in a hash chain you can check yourself.
+      </p>
+      <Pipeline />
+      <ol className="pipeline-list" data-testid="arch-list">
+        {STAGES.map(([t, d]) => (
+          <li key={t}>
+            <strong>{t}</strong>. {d}
+          </li>
+        ))}
+      </ol>
 
-      <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-7 well p-4 min-w-0 flex flex-col justify-between" data-testid="node-inspector" data-node={node.key} aria-live="polite">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="meta-label flex items-center gap-1.5">{!isExportCard && <MousePointerClick size={13} aria-hidden />} {isExportCard ? 'Stage security contract' : 'Node security contract inspector'}</div>
-            <span className="pill pill-pass">Verified live</span>
-          </div>
-          <h3 className="mt-2 text-[18px] font-semibold" data-testid="inspector-title">
-            <span className="mono accent-text mr-2">{node.num}</span>{node.lines.join(' ')}
-          </h3>
-          <dl className="mt-3 grid grid-cols-1 sm:grid-cols-[132px_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[14px]">
-            <dt className="text-ink-2 font-medium">Endpoint</dt>
-            <dd className="mono text-[13px] break-words" data-testid="inspector-endpoint">{node.endpoint}</dd>
-            <dt className="text-ink-2 font-medium">Invariant</dt>
-            <dd>{node.invariant}</dd>
-            <dt className="text-ink-2 font-medium">Live metric</dt>
-            <dd className="num font-medium" data-testid="inspector-metric">{node.verified(evals, health)}</dd>
-            <dt className="text-ink-2 font-medium">{isExportCard ? 'Domain fit' : 'Target fit'}</dt>
-            <dd className="flex flex-wrap gap-1.5">
-              {(isExportCard ? (node.domains ?? node.targets) : node.targets).map((t) => <span key={t} className="pill pill-accent normal-case tracking-normal">{t}</span>)}
-            </dd>
-          </dl>
+      <h2>What runs where</h2>
+      <dl className="facts">
+        <div>
+          <dt>This page</dt>
+          <dd>React 19 and Vite 8. A module Web Worker runs the PII firewall. WebCrypto does SHA-256, HMAC, and checkpoint signing. idb 8.0.4 holds {snap.receipts.length} receipts and {snap.workflows.length} workflows in <span className="mono">guardflow-ledger-v1</span>.</dd>
         </div>
-
-        <div className="lg:col-span-5 min-w-0 flex flex-col" data-testid="proof-bar">
-          <div className="meta-label mb-2">Verified statistical proof</div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {proof.map(([k, v, id]) => (
-              <div key={k} className="well p-3 min-w-0" data-testid={id}>
-                <div className="meta-label">{k}</div>
-                <div className="mt-1 text-[22px] font-semibold num mono leading-none">{v}</div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-auto pt-2.5"><div className="well p-3 text-[13px] flex flex-wrap items-center justify-between gap-2" data-testid="proof-wilson">
-            <span className="text-ink-2 font-medium">Wilson 95% CI (overall)</span>
-            <span className="mono num font-semibold">{w ? `[${fixed(w.lower, 3)}, ${fixed(w.upper, 3)}] n=${w.n}` : 'pending'}</span>
-          </div></div>
+        <div>
+          <dt>The repo</dt>
+          <dd>FastAPI with SQLite by default and PostgreSQL 16 through Docker Compose, the same detectors in Python, 81 pytest checks, and a 50-case eval gate.</dd>
         </div>
-      </div>
+        <div>
+          <dt>Backend link</dt>
+          <dd><BackendStatus /></dd>
+        </div>
+      </dl>
 
-      <div className="mt-5 border-t border-line pt-4" data-testid="track-record">
-        <div className="meta-label mb-3">Verified production track record</div>
-        <ul className="grid grid-cols-2 min-[520px]:grid-cols-3 lg:grid-cols-9 gap-x-4 gap-y-3">
-          {TRACK_RECORD.map(([v, k]) => (
-            <li key={k} className="min-w-0">
-              <div className="text-[20px] font-semibold num mono accent-text leading-tight">{v}</div>
-              <div className="text-[12.5px] text-ink-2 leading-snug">{k}</div>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <h2>Verified evaluation</h2>
+      <ClaimList />
+      <CategoryTable />
     </section>
   );
 }

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+<title id="t">GuardFlow data path</title>
+<desc id="d">Raw HR input passes a Web Worker PII firewall, egress labels and an injection gate, a read-first RBAC MCP matrix, an EU AI Act Article 14 human gate, and a strict IndexedDB SHA-256 receipt chain.</desc>
+<rect width="1600" height="900" fill="#0E161B"/>
+<text x="60" y="92" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="40" font-weight="600" letter-spacing="-0.6" fill="#E3EDF2">GuardFlow data path</text>
+<text x="60" y="132" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="21" fill="#97AFBC">Sensitive values leave the note before any model-shaped step. Tools stay read-first. A person owns every consequential decision.</text>
+<rect x="60" y="190" width="460" height="236" rx="6" fill="#1B2933" stroke="#2B3E4A" stroke-width="1.5"/>
+<text x="88" y="240" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#E3EDF2">1. Raw HR input</text>
+<text x="88" y="282" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Typed note, workflow prompt,</text>
+<text x="88" y="312" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">or MCP tool arguments</text>
+<text x="88" y="342" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Synthetic data, seed 20261207</text>
+<rect x="84" y="374" width="293" height="32" rx="4" fill="#152028"/>
+<text x="98" y="396" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#6EC6E2">SSN 123-45-6789 · $195,000</text>
+<rect x="570" y="190" width="460" height="236" rx="6" fill="#1B2933" stroke="#2B3E4A" stroke-width="1.5"/>
+<text x="598" y="240" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#E3EDF2">2. Web Worker PII firewall</text>
+<text x="598" y="282" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">150 ms debounce off the main thread</text>
+<text x="598" y="312" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">SSN structure, Luhn PAN, IBAN mod-97</text>
+<text x="598" y="342" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Join-safe HMAC-SHA256 tokens</text>
+<rect x="594" y="374" width="191" height="32" rx="4" fill="#3B2112"/>
+<text x="608" y="396" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#FED7AA">SSN_SF67TZMVZW6Y</text>
+<rect x="1080" y="190" width="460" height="236" rx="6" fill="#1B2933" stroke="#2B3E4A" stroke-width="1.5"/>
+<text x="1108" y="240" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#E3EDF2">3. Egress labels + injection gate</text>
+<text x="1108" y="282" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Every withheld class is named</text>
+<text x="1108" y="312" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Injection attempts: blocked_policy</text>
+<text x="1108" y="342" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Static tickets: no AI, $0.00</text>
+<rect x="1104" y="374" width="344" height="32" rx="4" fill="#3B2112"/>
+<text x="1118" y="396" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#FED7AA">Social Security number withheld</text>
+<rect x="60" y="520" width="460" height="236" rx="6" fill="#1B2933" stroke="#2B3E4A" stroke-width="1.5"/>
+<text x="88" y="570" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#E3EDF2">4. Read-first RBAC MCP matrix</text>
+<text x="88" y="612" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">5 roles × 5 tools, tri-state cells</text>
+<text x="88" y="642" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">SOD-01..03 conflict outlines</text>
+<text x="88" y="672" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Writes never run from the AI layer</text>
+<rect x="84" y="704" width="314" height="32" rx="4" fill="#152028"/>
+<text x="98" y="726" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#6EC6E2">BLOCKED_WRITE_REQUIRES_HUMAN</text>
+<rect x="570" y="520" width="460" height="236" rx="6" fill="#1B2933" stroke="#6EC6E2" stroke-width="3"/>
+<text x="598" y="570" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#E3EDF2">5. EU AI Act Art. 14 human gate</text>
+<text x="598" y="612" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Approve, request edit, or reject</text>
+<text x="598" y="642" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">One item at a time, no bulk approve</text>
+<text x="598" y="672" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Pay, ADA, and HRIS writes stay human</text>
+<rect x="594" y="704" width="212" height="32" rx="4" fill="#152028"/>
+<text x="608" y="726" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#6EC6E2">human_gate.approve</text>
+<rect x="1080" y="520" width="460" height="236" rx="6" fill="#1B2933" stroke="#2B3E4A" stroke-width="1.5"/>
+<text x="1108" y="570" font-family="'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif" font-size="25" font-weight="600" letter-spacing="-0.4" fill="#E3EDF2">6. Strict IndexedDB receipt chain</text>
+<text x="1108" y="612" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">SHA-256 over prev hash + JCS entry</text>
+<text x="1108" y="642" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">durability: &#x27;strict&#x27; transactions</text>
+<text x="1108" y="672" font-family="'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif" font-size="19" fill="#97AFBC">Tamper test pinpoints seq #2</text>
+<rect x="1104" y="704" width="314" height="32" rx="4" fill="#152028"/>
+<text x="1118" y="726" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="16.5" font-weight="600" fill="#6EC6E2">hash_n = SHA256(prev || JCS)</text>
+<path d="M528 308.0h34m-9 -8l9 8l-9 8" stroke="#6EC6E2" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1038 308.0h34m-9 -8l9 8l-9 8" stroke="#6EC6E2" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M528 638.0h34m-9 -8l9 8l-9 8" stroke="#6EC6E2" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1038 638.0h34m-9 -8l9 8l-9 8" stroke="#6EC6E2" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1310.0 434V473.0H290.0V512m-8 -9l8 9l8 -9" stroke="#6EC6E2" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<line x1="60" y1="812" x2="1540" y2="812" stroke="#2B3E4A" stroke-width="1.5"/>
+<text x="60" y="852" font-family="'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace" font-size="19" fill="#E3EDF2">50/50 golden cases · PII recall 1.00 · unauthorized writes 0.00 · hash-chain validity 1.00 · Wilson 95% lower 0.9287</text>
+</svg>
