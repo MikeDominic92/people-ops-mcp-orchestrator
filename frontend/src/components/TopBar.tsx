@@ -37,7 +37,7 @@ export function TopBar(p: Props) {
           <select
             id="profile-switcher"
             data-testid="profile-switcher"
-            className="field flex-1 min-w-0 lg:w-[260px] font-medium"
+            className="field flex-1 min-w-0 lg:w-[300px] xl:w-[330px] font-medium"
             value={p.profileId}
             onChange={(e) => p.onProfile(e.target.value)}
           >

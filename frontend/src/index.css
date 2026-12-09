@@ -211,9 +211,8 @@
   /* Tabs (Base UI) */
   .tabs-list {
     display: flex;
+    flex-wrap: wrap;
     gap: 0.25rem;
-    overflow-x: auto;
-    scrollbar-width: none;
     position: relative;
   }
   .tabs-list::-webkit-scrollbar { display: none; }
@@ -242,6 +241,13 @@
     box-shadow: var(--shadow-card);
   }
   .tab[data-active] svg { color: var(--accent-primary); }
+  @media (max-width: 1023px) {
+    .tab {
+      padding: 0 0.72rem;
+      gap: 0.4rem;
+      font-size: 13.5px;
+    }
+  }
 
   .token-chip {
     display: inline;
