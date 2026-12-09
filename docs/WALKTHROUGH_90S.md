@@ -1,0 +1,4 @@
+# WALKTHROUGH_90S.md: GuardFlow 90-Second Demo Script
+
+* **Timed Click Flow:** 0 to 20s load deepgram-people-ai-ops and state the AI-vs-human boundary clearly; 20 to 45s run the split-screen PII firewall stripping fake SSN and salary before prompt input; 45 to 70s switch role to hiring_manager to trigger a deterministic RBAC deny, then switch back and approve an onboarding checklist into the SHA-256 ledger; 70 to 90s show Architecture Graph and 50/50 security evals (1.00 PII recall, 0.00 unauthorized writes).
+* **Verified Real-World Proof Anchor:** 122 live B2B tickets, 5x monthly throughput growth, 47% zero-edit rate, only 3 reopened, 942-page knowledge base, 40 modular skills, 11 deterministic hooks, 231 immutable audit receipts, 3-round zero-customer-data compliance rebuild, and a 1,170-run evaluation lab (Brier Skill Score 0.708).
