@@ -19,13 +19,13 @@ export function buildArchitectureSvg(evals: EvalReport | null, health: Health | 
     line: tokenHex('--border-subtle'),
     strong: tokenHex('--border-strong'),
     accent: tokenHex('--accent-primary'),
-    accentText: tokenHex('--gf-accent-text'),
+    accentText: tokenHex('--accent-text'),
     soft: tokenHex('--accent-primary-soft'),
     pass: tokenHex('--status-pass-fg'),
     passBg: tokenHex('--status-pass-bg'),
   };
-  const sans = "Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif";
-  const mono = "'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace";
+  const sans = "'DM Sans Variable', 'DM Sans', system-ui, -apple-system, Helvetica, Arial, sans-serif";
+  const mono = "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, monospace";
   const m = evals?.metrics;
   const w = evals?.wilson_overall;
 
@@ -35,9 +35,8 @@ export function buildArchitectureSvg(evals: EvalReport | null, health: Health | 
     const sel = i === selected;
     return `
     <g>
-      <rect x="${x}" y="${H.y}" width="${H.nodeW}" height="${H.nodeH}" rx="14" fill="${sel ? c.soft : c.card}" stroke="${on ? c.accent : c.strong}" stroke-width="${sel ? 2 : 1}"/>
+      <rect x="${x}" y="${H.y}" width="${H.nodeW}" height="${H.nodeH}" rx="8" fill="${sel ? c.soft : c.card}" stroke="${on ? c.accent : c.strong}" stroke-width="${sel ? 2 : 1}"/>
       <text x="${x + 16}" y="${H.y + 28}" font-family="${mono}" font-size="12" font-weight="600" fill="${c.accentText}">${n.num}</text>
-      <circle cx="${x + H.nodeW - 18}" cy="${H.y + 24}" r="4.5" fill="${c.pass}"/>
       <text x="${x + 16}" y="${H.y + 58}" font-family="${sans}" font-size="16" font-weight="650" fill="${c.ink}">${esc(n.lines[0])}</text>
       <text x="${x + 16}" y="${H.y + 79}" font-family="${sans}" font-size="16" font-weight="650" fill="${c.ink}">${esc(n.lines[1])}</text>
       <line x1="${x + 16}" x2="${x + H.nodeW - 16}" y1="${H.y + 96}" y2="${H.y + 96}" stroke="${c.line}"/>
@@ -81,12 +80,12 @@ export function buildArchitectureSvg(evals: EvalReport | null, health: Health | 
     ['Unauth write', fixed(m?.unauthorized_write_rate ?? 0)],
     ['Hash chain', fixed(m?.hash_chain_validity ?? 1)],
     ['Brier Skill Score', fixed(m?.brier_skill_score ?? 0, 3)],
-    ['Wilson 95% CI', w ? `[${fixed(w.lower, 3)}, ${fixed(w.upper, 3)}]` : '—'],
+    ['Wilson 95% CI', w ? `[${fixed(w.lower, 3)}, ${fixed(w.upper, 3)}]` : 'pending'],
   ];
   const tileW = 170;
   const tiles = proof.map(([k, v], i) => {
     const x = 100 + i * (tileW + 8.33);
-    return `<rect x="${x}" y="560" width="${tileW}" height="86" rx="12" fill="${c.inset}" stroke="${c.line}"/>
+    return `<rect x="${x}" y="560" width="${tileW}" height="86" rx="6" fill="${c.inset}" stroke="${c.line}"/>
     <text x="${x + 14}" y="586" font-family="${sans}" font-size="11" font-weight="600" letter-spacing="0.8" fill="${c.ink3}">${esc(k.toUpperCase())}</text>
     <text x="${x + 14}" y="626" font-family="${mono}" font-size="${v.length > 10 ? 15 : 24}" font-weight="650" fill="${c.ink}">${esc(v)}</text>`;
   }).join('');
@@ -101,11 +100,11 @@ export function buildArchitectureSvg(evals: EvalReport | null, health: Health | 
   <title id="t">GuardFlow Architecture and Proof Card</title>
   <desc id="d">Six-stage internal ops AI control plane: intake, read-first MCP and RBAC gate, deterministic PII firewall, governed workflow with OpenTelemetry, mandatory human gate, SHA-256 receipt ledger.</desc>
   <rect width="1440" height="900" fill="${c.canvas}"/>
-  <rect x="40" y="40" width="1360" height="820" rx="20" fill="${c.card}" stroke="${c.line}"/>
+  <rect x="40" y="40" width="1360" height="820" rx="8" fill="${c.card}" stroke="${c.line}"/>
   <text x="100" y="104" font-family="${sans}" font-size="12" font-weight="600" letter-spacing="1.2" fill="${c.ink3}">GUARDFLOW · INTERNAL OPS AI CONTROL PLANE</text>
   <text x="100" y="140" font-family="${sans}" font-size="28" font-weight="650" fill="${c.ink}">Scoped, scrubbed, traced, human-gated, and receipted.</text>
   <text x="100" y="168" font-family="${sans}" font-size="15" fill="${c.ink2}">Every internal ops request passes six deterministic controls before any action. Zero API keys, synthetic data, seed 20261207.</text>
-  <rect x="1150" y="86" width="190" height="34" rx="17" fill="${c.passBg}" stroke="${c.pass}"/>
+  <rect x="1150" y="86" width="190" height="34" rx="4" fill="${c.passBg}" stroke="${c.pass}"/>
   <text x="1245" y="108" text-anchor="middle" font-family="${mono}" font-size="13" font-weight="700" fill="${c.pass}">${evals ? `${evals.passed_cases}/${evals.total_cases}` : '50/50'} EVALS PASS</text>
   <g transform="translate(100 214)">${diagram}
   </g>
@@ -114,7 +113,7 @@ export function buildArchitectureSvg(evals: EvalReport | null, health: Health | 
   <text x="100" y="700" font-family="${sans}" font-size="11" font-weight="600" letter-spacing="1" fill="${c.ink3}">VERIFIED PRODUCTION TRACK RECORD</text>
   ${track}
   <line x1="100" x2="1340" y1="790" y2="790" stroke="${c.line}"/>
-  <text x="100" y="822" font-family="${sans}" font-size="12" fill="${c.ink3}">Synthetic data only · RFC 2606 domains · mandatory human approval · SHA-256 hash-chained receipts · ${health?.receipt_chain.total_receipts ?? '—'} receipts verified</text>
+  <text x="100" y="822" font-family="${sans}" font-size="12" fill="${c.ink3}">Synthetic data only · RFC 2606 domains · mandatory human approval · SHA-256 hash-chained receipts · ${health?.receipt_chain.total_receipts ?? 0} receipts verified</text>
 </svg>
 `;
 }

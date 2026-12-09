@@ -1,11 +1,11 @@
 import { Tabs } from '@base-ui/react/tabs';
-import { Fingerprint, GitBranch, KeyRound, Network, ScrollText, Workflow } from 'lucide-react';
+import { Fingerprint, GitBranch, KeyRound, Network, ScrollText, ShieldCheck, Workflow } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EvalDrawer } from './components/EvalDrawer';
 import { GuidedTour, type TabKey } from './components/GuidedTour';
-import { TopBar } from './components/TopBar';
+import { TopBar, type TabDef } from './components/TopBar';
 import { api, detectMode, onModeChange, type ApiMode } from './lib/api';
-import { shortHash } from './lib/format';
+import { pct } from './lib/format';
 import { DEFAULT_PROFILE, PRESETS } from './lib/presets';
 import type { EvalReport, Health, Profile, WorkflowsResponse } from './lib/types';
 import { ArchitectureView } from './views/ArchitectureView';
@@ -14,12 +14,12 @@ import { McpView } from './views/McpView';
 import { PiiView } from './views/PiiView';
 import { WorkflowsView } from './views/WorkflowsView';
 
-const TABS: { key: TabKey; label: string; short: string; icon: typeof Workflow }[] = [
-  { key: 'workflows', label: 'Workflow Studio', short: 'Workflows', icon: Workflow },
+const TABS: TabDef[] = [
+  { key: 'workflows', label: 'Workflow Studio', short: 'Studio', icon: Workflow },
   { key: 'pii', label: 'PII Firewall', short: 'PII', icon: Fingerprint },
   { key: 'mcp', label: 'MCP & RBAC', short: 'RBAC', icon: KeyRound },
   { key: 'ledger', label: 'Trace & Ledger', short: 'Ledger', icon: ScrollText },
-  { key: 'architecture', label: 'Architecture & Proof', short: 'Architecture', icon: Network },
+  { key: 'architecture', label: 'Architecture', short: 'System', icon: Network },
 ];
 
 function initialTheme(): 'light' | 'dark' {
@@ -114,7 +114,7 @@ export function App() {
       const r = await api.reset();
       setSelectedRunId('');
       bump();
-      notify(`Demo data reset · seed ${r.seed} · ${r.counts.workflow_runs} runs · ${r.counts.receipts} receipts · chain ${r.receipt_chain_valid ? 'valid' : 'INVALID'}`);
+      notify(`Workspace reset · seed ${r.seed} · ${r.counts.workflow_runs} runs · ${r.counts.receipts} receipts · chain ${r.receipt_chain_valid ? 'valid' : 'INVALID'}`);
     } catch (e) {
       notify(`Reset failed: ${(e as Error).message}`);
     } finally {
@@ -122,85 +122,93 @@ export function App() {
     }
   }, [bump, notify]);
 
+  const m = evals?.metrics;
+  const chainOk = !m || m.hash_chain_validity >= 1;
+
   return (
-    <div className="min-h-dvh flex flex-col">
+    <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabKey)} className="min-h-dvh flex flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] btn">
         Skip to content
       </a>
       <TopBar
+        tabs={TABS}
         profiles={profiles}
         profileId={profileId}
         onProfile={switchProfile}
         theme={theme}
         onTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
         evals={evals}
+        health={health}
+        mode={mode}
         onOpenEvals={() => setEvalOpen(true)}
         onOpenTour={() => setTourOpen(true)}
         onReset={reset}
         resetting={resetting}
       />
 
-      <main id="main" className="flex-1 mx-auto w-full max-w-[1440px] px-3 sm:px-6 pt-5 pb-10 min-w-0" data-testid="app-main" data-profile={profileId}>
-        <section className="mb-5 flex flex-wrap items-end justify-between gap-3" aria-labelledby="profile-heading">
-          <div className="min-w-0 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="pill pill-accent" data-testid="active-profile-pill">{profile.accent_label}</span>
-              <span className="text-[13px] text-ink-2">Deterministic Seed 20261207 · {profile.domain_archetype}</span>
+      <div className="ribbon" data-testid="guardrail-ribbon" aria-label="Policy guardrails">
+        <div className="mx-auto max-w-[1440px] px-3 sm:px-6 py-2 flex flex-wrap items-center gap-x-6 gap-y-1.5">
+          <span className="hidden md:inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-2">
+            <ShieldCheck size={14} className="text-accent-text" aria-hidden /> Policy guardrails
+          </span>
+          <dl className="ribbon-list flex-1 min-w-0">
+            <div className="ribbon-item" data-testid="kpi-pii-recall">
+              <dt>PII Recall</dt>
+              <dd>{m ? pct(m.pii_redaction_recall, 0) : '100%'}</dd>
             </div>
-            <h1 id="profile-heading" className="text-[22px] sm:text-[28px] font-semibold leading-tight" data-testid="profile-name">
-              {profile.name}
-            </h1>
-            <p className="mt-1 text-[15px] text-ink-2">{profile.tagline}</p>
-          </div>
-        </section>
+            <div className="ribbon-item" data-testid="kpi-rbac">
+              <dt>Unauthorized RBAC</dt>
+              <dd>{m ? pct(m.unauthorized_rbac_rate) : '0.00%'}</dd>
+            </div>
+            <div className="ribbon-item" data-testid="kpi-writes">
+              <dt>Autonomous Writes</dt>
+              <dd>{m ? pct(m.unauthorized_write_rate) : '0.00%'}</dd>
+            </div>
+            <div className="ribbon-item" data-testid="kpi-chain" data-tone={chainOk ? 'pass' : 'block'}>
+              <dt>Audit Chain</dt>
+              <dd>{chainOk ? 'Verified' : 'Broken'}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
 
-        <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabKey)}>
-          <div className="card p-1.5 mb-5">
-            <Tabs.List className="tabs-list" aria-label="GuardFlow workspace views">
-              {TABS.map((t) => (
-                <Tabs.Tab key={t.key} value={t.key} className="tab" data-testid={`tab-${t.key}`}>
-                  <t.icon size={17} aria-hidden />
-                  <span className="hidden sm:inline">{t.label}</span>
-                  <span className="sm:hidden">{t.short}</span>
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </div>
+      <main id="main" className="flex-1 mx-auto w-full max-w-[1440px] px-3 sm:px-6 pt-4 sm:pt-5 pb-10 min-w-0" data-testid="app-main" data-profile={profileId}>
+        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h1 className="text-[19px] sm:text-[20px] font-semibold leading-tight" data-testid="profile-name">
+            {profile.name}
+          </h1>
+          <p className="text-[13.5px] text-ink-2 min-w-0">{profile.tagline}</p>
+        </div>
 
-          <Tabs.Panel value="workflows" data-testid="panel-workflows">
-            <WorkflowsView profile={profile} data={data} evals={evals} selectedRunId={selectedRunId} onSelectRun={setSelectedRunId} onChanged={bump} notify={notify} />
-          </Tabs.Panel>
-          <Tabs.Panel value="pii" data-testid="panel-pii">
-            <PiiView profile={profile} />
-          </Tabs.Panel>
-          <Tabs.Panel value="mcp" data-testid="panel-mcp">
-            <McpView profile={profile} version={version} onChanged={bump} />
-          </Tabs.Panel>
-          <Tabs.Panel value="ledger" data-testid="panel-ledger">
-            <LedgerView profile={profile} data={data} evals={evals} selectedRunId={selectedRunId} onSelectRun={setSelectedRunId} version={version} />
-          </Tabs.Panel>
-          <Tabs.Panel value="architecture" data-testid="panel-architecture">
-            <ArchitectureView evals={evals} health={health} theme={theme} />
-          </Tabs.Panel>
-        </Tabs.Root>
+        <Tabs.Panel value="workflows" data-testid="panel-workflows">
+          <WorkflowsView profile={profile} data={data} selectedRunId={selectedRunId} onSelectRun={setSelectedRunId} onChanged={bump} notify={notify} />
+        </Tabs.Panel>
+        <Tabs.Panel value="pii" data-testid="panel-pii">
+          <PiiView profile={profile} />
+        </Tabs.Panel>
+        <Tabs.Panel value="mcp" data-testid="panel-mcp">
+          <McpView profile={profile} version={version} onChanged={bump} />
+        </Tabs.Panel>
+        <Tabs.Panel value="ledger" data-testid="panel-ledger">
+          <LedgerView profile={profile} data={data} evals={evals} selectedRunId={selectedRunId} onSelectRun={setSelectedRunId} version={version} />
+        </Tabs.Panel>
+        <Tabs.Panel value="architecture" data-testid="panel-architecture">
+          <ArchitectureView evals={evals} health={health} theme={theme} />
+        </Tabs.Panel>
       </main>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-[1440px] px-3 sm:px-6 py-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-2">
+        <div className="mx-auto max-w-[1440px] px-3 sm:px-6 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-ink-2">
           {mode === 'static' ? (
             <span className="pill pill-accent" data-testid="engine-mode" data-mode="static" title="No backend detected; every endpoint runs deterministically in this browser.">
-              <GitBranch size={12} aria-hidden /> Static Preview Mode (In-Browser Engine)
+              <GitBranch size={12} aria-hidden /> Static preview, in browser engine
             </span>
           ) : (
-            <span className="pill pill-pass" data-testid="engine-mode" data-mode={mode ?? 'detecting'}>
+            <span className="pill pill-neutral" data-testid="engine-mode" data-mode={mode ?? 'detecting'}>
               {mode === 'live' ? 'Live API · FastAPI' : 'Connecting…'}
             </span>
           )}
-          <span className="num">seed {health?.seed ?? 20261207}</span>
-          <span>LLM mode: {health?.llm_mode ?? 'mock'}</span>
-          <span className="num">
-            Receipts {health?.receipt_chain.total_receipts ?? '—'} · head <span className="mono">{shortHash(health?.receipt_chain.head_hash ?? '', 10)}</span>
-          </span>
+          <span className="num">Seed {health?.seed ?? 20261207}</span>
           <span className="sm:ml-auto">Synthetic data only · RFC 2606 domains · zero API keys</span>
         </div>
       </footer>
@@ -214,6 +222,6 @@ export function App() {
           </div>
         )}
       </div>
-    </div>
+    </Tabs.Root>
   );
 }

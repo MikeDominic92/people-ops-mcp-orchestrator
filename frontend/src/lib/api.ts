@@ -127,7 +127,7 @@ function normChecklist(v: unknown, wf: string): ChecklistItem[] {
       const sop = c.match(/SOP-\d{3}/)?.[0] ?? '';
       return { id: `${wf}-c${i + 1}`, item: c, sop_id: sop, owner: '', requires_human_approval: true };
     }
-    const text = str(c.item ?? c.text ?? c.step ?? c.title ?? c.description ?? c.action);
+    const text = str(c.item ?? c.text ?? c.action ?? c.title ?? c.description ?? c.step);
     const sop = str(c.sop_id ?? c.sop ?? c.citation ?? c.policy ?? (Array.isArray(c.sop_ids) ? c.sop_ids[0] : '') ?? text.match(/SOP-\d{3}/)?.[0]);
     return { id: str(c.id ?? `${wf}-c${i + 1}`), item: text, sop_id: sop, owner: str(c.owner ?? c.owner_role ?? ''), requires_human_approval: c.requires_human_approval !== false };
   });

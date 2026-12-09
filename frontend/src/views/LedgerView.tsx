@@ -49,11 +49,11 @@ export function LedgerView({ data, evals, selectedRunId, onSelectRun, version }:
   const gatePass = evals?.release_gate.status === 'PASS';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Card testId="otel-trace" labelledBy="trace-h">
-        <SectionHeader eyebrow="OpenTelemetry step trace" title="Span Waterfall" id="trace-h">
+        <SectionHeader description="OpenTelemetry step trace for the selected run." title="Span waterfall" id="trace-h">
           <span className={`pill ${gatePass ? 'pill-pass' : 'pill-block'}`} data-testid="release-gate">
-            Release gate {evals?.release_gate.status ?? '—'}
+            Release gate {evals?.release_gate.status ?? '…'}
             {evals && <span className="num normal-case">· Wilson LB {fixed(evals.wilson_overall.lower, 3)}</span>}
           </span>
         </SectionHeader>
@@ -86,7 +86,7 @@ export function LedgerView({ data, evals, selectedRunId, onSelectRun, version }:
                     type="button"
                     onClick={() => setSpanIdx(i)}
                     aria-pressed={i === spanIdx}
-                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,210px)_minmax(0,1fr)_84px] gap-x-3 gap-y-1 items-center rounded-[10px] border px-3 py-2 min-h-[44px] cursor-pointer ${i === spanIdx ? 'border-[var(--accent-primary)] bg-accent-soft' : 'border-line hover:bg-inset'}`}
+                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,210px)_minmax(0,1fr)_84px] gap-x-3 gap-y-1 items-center rounded-md border px-3 py-2 min-h-[44px] cursor-pointer ${i === spanIdx ? 'border-[var(--accent-primary)] bg-accent-soft' : 'border-transparent hover:bg-hover'}`}
                   >
                     <span className="mono text-[12.5px] truncate">{s.name}</span>
                     <span className="order-3 sm:order-none col-span-2 sm:col-span-1 relative h-[14px] bg-inset rounded-[3px] border border-line" aria-hidden>
@@ -97,8 +97,8 @@ export function LedgerView({ data, evals, selectedRunId, onSelectRun, version }:
                 </li>
               ))}
             </ol>
-            <div className="xl:col-span-4 inset p-3 min-w-0" data-testid="span-attributes">
-              <div className="eyebrow mb-1">Span attributes</div>
+            <div className="xl:col-span-4 well p-3 min-w-0" data-testid="span-attributes">
+              <div className="meta-label mb-1">Span attributes</div>
               {span && (
                 <>
                   <div className="mono font-semibold text-[13.5px] break-all">{span.name}</div>
@@ -125,16 +125,16 @@ export function LedgerView({ data, evals, selectedRunId, onSelectRun, version }:
       </Card>
 
       <Card testId="receipt-ledger" labelledBy="ledger-h">
-        <SectionHeader eyebrow="Tamper-evident SHA-256 hash chain" title="Audit Receipt Ledger" id="ledger-h">
+        <SectionHeader description="Tamper evident SHA-256 hash chain." title="Audit receipt ledger" id="ledger-h">
           <button type="button" className="btn btn-primary" onClick={verifyChain} disabled={busy} data-testid="verify-chain">
             <ShieldCheck size={16} aria-hidden /> {busy ? 'Verifying…' : 'Verify Full Chain'}
           </button>
         </SectionHeader>
         {verify && (
-          <div className={`rounded-[10px] border p-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] ${verify.valid ? 'border-[var(--status-pass-fg)] bg-pass-bg' : 'border-[var(--status-block-fg)] bg-block-bg'}`} data-testid="verify-result" data-valid={String(verify.valid)}>
+          <div className={`rounded-md border p-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] ${verify.valid ? 'border-[var(--status-pass-fg)] bg-pass-bg' : 'border-[var(--status-block-fg)] bg-block-bg'}`} data-testid="verify-result" data-valid={String(verify.valid)}>
             <span className={`flex items-center gap-1.5 font-semibold ${verify.valid ? 'text-pass' : 'text-block'}`}>
               {verify.valid ? <CheckCircle2 size={18} aria-hidden /> : <ShieldX size={18} aria-hidden />}
-              {verify.valid ? 'CHAIN VALID' : `BROKEN AT SEQ ${verify.broken_at_seq}`}
+              {verify.valid ? 'Chain valid' : `Broken at seq ${verify.broken_at_seq}`}
             </span>
             <span className="num text-ink" data-testid="verify-count">{verify.verified_count}/{verify.total_receipts} receipts recomputed</span>
             <span className="num text-ink">validity {fixed(verify.hash_chain_validity)}</span>
@@ -142,10 +142,10 @@ export function LedgerView({ data, evals, selectedRunId, onSelectRun, version }:
             {verifiedAt && <span className="text-ink-2 text-[12.5px] sm:ml-auto">verified {verifiedAt}</span>}
           </div>
         )}
-        <ol className="space-y-2" data-testid="receipt-rows">
+        <ol className="border-y border-line rule-y" data-testid="receipt-rows">
           {shown.map((r) => (
-            <li key={r.receipt_hash} className="inset p-3 grid grid-cols-1 md:grid-cols-[56px_minmax(0,1fr)_minmax(0,1.6fr)] gap-x-4 gap-y-1.5 text-[13px]" data-testid="receipt-row" data-seq={r.seq}>
-              <div className="mono num font-semibold text-[15px]">#{r.seq}</div>
+            <li key={r.receipt_hash} className="py-3 grid grid-cols-1 md:grid-cols-[56px_minmax(0,1fr)_minmax(0,1.6fr)] gap-x-4 gap-y-1.5 text-[13px]" data-testid="receipt-row" data-seq={r.seq}>
+              <div className="mono num font-semibold text-[13.5px] text-ink-2">#{r.seq}</div>
               <div className="min-w-0">
                 <div className="mono font-medium break-all">{r.action_type}</div>
                 <div className="flex flex-wrap gap-1.5 mt-1">

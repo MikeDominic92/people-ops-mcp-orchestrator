@@ -41,9 +41,9 @@ export function McpView({ profile, version, onChanged }: { profile: Profile; ver
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Card testId="mcp-matrix" labelledBy="mcp-h">
-        <SectionHeader eyebrow="Read-first MCP registry · RBAC enforced before any call" title="Tool Capability Matrix" id="mcp-h" />
+        <SectionHeader description="Read first MCP registry. RBAC is enforced before any call." title="Tool capability matrix" id="mcp-h" />
         <div className="flex flex-wrap items-center gap-2 mb-4" role="radiogroup" aria-label="Active role">
           <span className="label !mb-0 mr-1">Live role:</span>
           {ROLES.map((r) => (
@@ -79,9 +79,9 @@ export function McpView({ profile, version, onChanged }: { profile: Profile; ver
         </ul>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-7" testId="mcp-result" labelledBy="inv-h">
-          <SectionHeader eyebrow="Live invocation result" title={last ? last.tool_name : 'Invoke a tool to see the verdict'} id="inv-h">
+          <SectionHeader description="Live invocation result" title={last ? last.tool_name : 'Invoke a tool to see the verdict'} id="inv-h">
             {last && (
               <span className={`pill ${last.decision === 'ALLOW' ? 'pill-pass' : 'pill-block'}`} data-testid="inv-decision">
                 {last.decision === 'ALLOW' ? 'ALLOWED' : 'DENIED'} · {last.http_equivalent}
@@ -93,12 +93,12 @@ export function McpView({ profile, version, onChanged }: { profile: Profile; ver
           ) : (
             <div className="space-y-3 text-[14px]">
               <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="inset p-2.5"><dt className="eyebrow">Role</dt><dd className="mono mt-0.5">{last.role}</dd></div>
-                <div className="inset p-2.5"><dt className="eyebrow">Policy rule</dt><dd className="mono mt-0.5" data-testid="inv-rule">{last.policy_rule}</dd></div>
+                <div className="well p-2.5"><dt className="meta-label">Role</dt><dd className="mono mt-0.5">{last.role}</dd></div>
+                <div className="well p-2.5"><dt className="meta-label">Policy rule</dt><dd className="mono mt-0.5" data-testid="inv-rule">{last.policy_rule}</dd></div>
               </dl>
               <p className="text-ink-2" data-testid="inv-reason">{last.reason}</p>
-              <div className="inset p-2.5">
-                <div className="eyebrow mb-1">SHA-256 receipt</div>
+              <div className="well p-2.5">
+                <div className="meta-label mb-1">SHA-256 receipt</div>
                 <div className="hash" data-testid="inv-receipt-hash">{last.receipt_hash}</div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -111,11 +111,11 @@ export function McpView({ profile, version, onChanged }: { profile: Profile; ver
         </Card>
 
         <Card className="lg:col-span-5" testId="mcp-audit" labelledBy="audit-h">
-          <SectionHeader eyebrow="Every ALLOW and DENY is logged" title="Audit Trail" id="audit-h" />
-          <ul className="space-y-2">
-            {(data?.recent_invocations ?? []).length === 0 && <li className="text-[14px] text-ink-2">No invocations yet this session.</li>}
+          <SectionHeader description="Every allow and deny is logged." title="Audit trail" id="audit-h" />
+          <ul className="border-y border-line rule-y">
+            {(data?.recent_invocations ?? []).length === 0 && <li className="text-[13.5px] text-ink-2 py-3">No invocations yet this session.</li>}
             {(data?.recent_invocations ?? []).slice(0, 8).map((i) => (
-              <li key={i.invocation_id} className="inset p-2.5 text-[13px]">
+              <li key={i.invocation_id} className="py-2.5 text-[13px]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="mono font-medium break-all">{i.tool_name}</span>
                   <span className={`pill ${i.decision === 'ALLOW' ? 'pill-pass' : 'pill-block'}`}>{i.decision}</span>

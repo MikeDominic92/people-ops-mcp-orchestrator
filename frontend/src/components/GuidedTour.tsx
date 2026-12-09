@@ -38,7 +38,7 @@ export function GuidedTour({ open, onOpenChange, onJump }: { open: boolean; onOp
         <Dialog.Popup className="dialog-popup z-50" data-testid="guided-tour">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="eyebrow">90-second guided tour</div>
+              <div className="meta-label">90-second guided tour</div>
               <Dialog.Title className="text-xl font-semibold mt-1">GuardFlow in four moves</Dialog.Title>
             </div>
             <Dialog.Close className="btn btn-icon btn-ghost" aria-label="Close tour">
@@ -63,13 +63,13 @@ export function GuidedTour({ open, onOpenChange, onJump }: { open: boolean; onOp
                   onClick={() => { setStep(i); setElapsed(st.from); }}
                   aria-current={i === step ? 'step' : undefined}
                 >
-                  <span className="num mono text-[12px] text-ink-2">{st.from}–{st.to}s</span>
+                  <span className="num mono text-[12px] text-ink-2">{st.from} to {st.to}s</span>
                   <span className="text-[13px] whitespace-normal">{st.tabLabel}</span>
                 </button>
               </li>
             ))}
           </ol>
-          <div className="mt-4 inset p-4">
+          <div className="mt-4 well p-4">
             <h3 className="font-semibold text-[16px]">{s.title}</h3>
             <Dialog.Description className="mt-1.5 text-[14px] text-ink-2">{s.body}</Dialog.Description>
           </div>

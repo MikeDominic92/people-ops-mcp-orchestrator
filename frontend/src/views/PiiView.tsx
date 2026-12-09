@@ -15,7 +15,7 @@ const LOADERS: { key: string; label: string; text: (p: Profile) => string }[] = 
 ];
 
 const CATEGORY_LABEL: Record<string, string> = {
-  email: 'Email', ssn: 'SSN', phone: 'Phone', compensation: 'Compensation', employee_id: 'Employee ID', address: 'Address', medical: 'Medical / ADA',
+  email: 'Email', ssn: 'SSN', phone: 'Phone', compensation: 'Compensation', employee_id: 'Employee ID', address: 'Address', medical: 'Medical/ADA',
 };
 
 export function PiiView({ profile }: { profile: Profile }) {
@@ -43,15 +43,15 @@ export function PiiView({ profile }: { profile: Profile }) {
   const leaks = result ? (result.leak_check_passed ? 0 : 1) : 0;
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card testId="pii-raw" labelledBy="pii-raw-h">
-          <SectionHeader eyebrow="Left pane · never leaves the firewall" title="Raw Internal Input" id="pii-raw-h">
+          <SectionHeader description="Never leaves the firewall." title="Raw internal input" id="pii-raw-h">
             <Pill tone="block">Contains PII</Pill>
           </SectionHeader>
           <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Load synthetic PII samples">
             {LOADERS.map((l) => (
-              <button key={l.key} type="button" className="btn !px-3 text-[13px]" onClick={() => setText(l.text(profile))} data-testid={`pii-load-${l.key}`}>
+              <button key={l.key} type="button" className="btn btn-quiet !px-2.5 text-[13px]" onClick={() => setText(l.text(profile))} data-testid={`pii-load-${l.key}`}>
                 {l.label}
               </button>
             ))}
@@ -62,15 +62,15 @@ export function PiiView({ profile }: { profile: Profile }) {
         </Card>
 
         <Card testId="pii-safe" labelledBy="pii-safe-h">
-          <SectionHeader eyebrow="Right pane · the only text a model may see" title="Tokenized Safe Prompt" id="pii-safe-h">
+          <SectionHeader description="The only text a model may see." title="Tokenized safe prompt" id="pii-safe-h">
             {result && (
               <span className={`pill ${leaks === 0 ? 'pill-pass' : 'pill-block'}`} data-testid="pii-leak-badge">
                 {leaks === 0 ? <ShieldCheck size={13} aria-hidden /> : <ShieldX size={13} aria-hidden />}
-                {leaks === 0 ? '0 LEAKS REMAINING' : 'LEAK DETECTED'}
+                {leaks === 0 ? '0 leaks remaining' : 'Leak detected'}
               </span>
             )}
           </SectionHeader>
-          <div className="inset p-3 min-h-[220px] text-[14px] leading-[1.9] break-words" data-testid="pii-redacted" aria-live="polite" aria-busy={pending}>
+          <div className="well p-3 min-h-[220px] text-[14px] leading-[1.9] break-words" data-testid="pii-redacted" aria-live="polite" aria-busy={pending}>
             {result?.diff_segments.map((s, i) =>
               s.type === 'unchanged' ? (
                 <span key={i}>{s.text}</span>
@@ -81,29 +81,29 @@ export function PiiView({ profile }: { profile: Profile }) {
               ),
             )}
           </div>
-          <dl className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3 text-[13px]">
-            <div className="inset p-2.5">
-              <dt className="eyebrow">Redactions</dt>
-              <dd className="text-xl font-semibold num mt-0.5" data-testid="pii-count">{result?.redaction_count ?? 0}</dd>
+          <dl className="mt-3 grid grid-cols-3 border-y border-line divide-x divide-line text-[13px]">
+            <div className="py-2.5 pr-3">
+              <dt className="meta-label">Redactions</dt>
+              <dd className="text-[18px] font-semibold num mt-0.5" data-testid="pii-count">{result?.redaction_count ?? 0}</dd>
             </div>
-            <div className="inset p-2.5">
-              <dt className="eyebrow">Categories</dt>
-              <dd className="text-xl font-semibold num mt-0.5">{result?.categories_detected.length ?? 0}</dd>
+            <div className="py-2.5 px-3">
+              <dt className="meta-label">Categories</dt>
+              <dd className="text-[18px] font-semibold num mt-0.5">{result?.categories_detected.length ?? 0}</dd>
             </div>
-            <div className="inset p-2.5 col-span-2 sm:col-span-1">
-              <dt className="eyebrow">Latency</dt>
-              <dd className="text-xl font-semibold num mt-0.5">{result ? ms(result.duration_ms) : '—'}</dd>
+            <div className="py-2.5 pl-3 min-w-0">
+              <dt className="meta-label">Latency</dt>
+              <dd className="text-[18px] font-semibold num mt-0.5 truncate">{result ? ms(result.duration_ms) : '0.00 ms'}</dd>
             </div>
           </dl>
-          <div className="mt-3 inset p-2.5">
-            <div className="eyebrow mb-1 flex items-center gap-1.5"><Lock size={12} aria-hidden /> SHA-256 of redacted input</div>
-            <div className="hash text-ink" data-testid="pii-hash">{result?.redacted_sha256 ?? '—'}</div>
+          <div className="mt-3 well p-2.5">
+            <div className="meta-label mb-1 flex items-center gap-1.5"><Lock size={12} aria-hidden /> SHA-256 of redacted input</div>
+            <div className="hash text-ink" data-testid="pii-hash">{result?.redacted_sha256 ?? 'computing'}</div>
           </div>
         </Card>
       </div>
 
       <Card testId="pii-vault" labelledBy="vault-h">
-        <SectionHeader eyebrow="Vault-only mapping · never sent to a model" title="Token Vault" id="vault-h">
+        <SectionHeader description="Vault only mapping. Never sent to a model." title="Token vault" id="vault-h">
           {result?.categories_detected.map((c) => (
             <span key={c} className={`token-chip tok-${c} text-[12px]`}>{CATEGORY_LABEL[c] ?? c}</span>
           ))}

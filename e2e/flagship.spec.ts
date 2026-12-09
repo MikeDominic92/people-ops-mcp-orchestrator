@@ -46,7 +46,9 @@ async function open(page: Page, query = '', theme: Theme = 'light') {
   await page.goto(`/${query}`);
   await expect(page.getByTestId('top-bar')).toBeVisible();
   await expect(page.getByTestId('engine-mode')).toBeVisible();
-  await expect(page.getByTestId('eval-badge')).toContainText('50/50 PASS');
+  // The quiet Policy Guardrail Ribbon replaces the old KPI card grid and loud header badges.
+  await expect(page.getByTestId('guardrail-ribbon')).toBeVisible();
+  await expect(page.getByTestId('kpi-chain')).toContainText('Verified');
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   // Token font stacks must resolve (a broken var() chain silently falls back to serif).
   const fonts = await page.evaluate(() => [getComputedStyle(document.body).fontFamily, getComputedStyle(document.querySelector('.hash, .mono') ?? document.body).fontFamily]);
@@ -106,14 +108,14 @@ test.describe('GuardFlow flagship', () => {
     for (const secret of ['900-12-3456', '185,000', 'dana.whitfield', '.invalid']) {
       expect(redacted).not.toContain(secret);
     }
-    await expect(page.getByTestId('pii-leak-badge')).toHaveText(/0 LEAKS REMAINING/);
+    await expect(page.getByTestId('pii-leak-badge')).toHaveText(/0 leaks remaining/i);
     await expect(page.getByTestId('pii-hash')).toHaveText(HEX64);
     expect(await page.getByTestId('pii-token-chip').count()).toBeGreaterThanOrEqual(3);
 
     // One-click preset loaders also redact cleanly.
     for (const key of ['ssn', 'salary', 'email']) {
       await page.getByTestId(`pii-load-${key}`).click();
-      await expect(page.getByTestId('pii-leak-badge')).toHaveText(/0 LEAKS REMAINING/);
+      await expect(page.getByTestId('pii-leak-badge')).toHaveText(/0 leaks remaining/i);
     }
   });
 
@@ -145,6 +147,8 @@ test.describe('GuardFlow flagship', () => {
   test('governed workflow + human approve appends a verified SHA-256 receipt', async ({ page }) => {
     await open(page);
     await page.getByTestId('load-preset').click();
+    // Fresh run every time: the preset idempotency key would replay an already decided run on a reused DB.
+    await page.getByTestId('composer-idem').fill('');
     await page.getByTestId('run-workflow').click();
     await expect(page.getByTestId('run-result')).toBeVisible();
     await expect(page.getByTestId('gate-approve')).toBeEnabled();
@@ -161,6 +165,118 @@ test.describe('GuardFlow flagship', () => {
     await expect(page.getByTestId('receipt-rows')).toContainText(hash);
     await expect(page.getByTestId('span-list')).toBeVisible();
     await expect(page.getByTestId('release-gate')).toBeVisible();
+  });
+
+  test('guardrail ribbon shows the four policy invariants inline, no KPI card grid', async ({ page }) => {
+    await open(page);
+    const ribbon = page.getByTestId('guardrail-ribbon');
+    await expect(page.getByTestId('kpi-pii-recall')).toHaveText(/PII Recall\s*100%/);
+    await expect(page.getByTestId('kpi-rbac')).toHaveText(/Unauthorized RBAC\s*0\.00%/);
+    await expect(page.getByTestId('kpi-writes')).toHaveText(/Autonomous Writes\s*0\.00%/);
+    await expect(page.getByTestId('kpi-chain')).toHaveText(/Audit Chain\s*Verified/);
+    const box = await ribbon.boundingBox();
+    expect(box!.height, 'ribbon stays a thin single band on desktop').toBeLessThan(56);
+    await expect(page.getByTestId('kpi-ribbon')).toHaveCount(0);
+    // Old loud header demo controls are gone from the bar itself.
+    await expect(page.getByTestId('top-bar').getByText('Reset Demo')).toHaveCount(0);
+    await expect(page.getByTestId('top-bar').getByText('90s Tour')).toHaveCount(0);
+  });
+
+  test('Sandbox & Evals popover houses evals, tour, reset, and seed details', async ({ page }) => {
+    await open(page);
+    await page.getByTestId('sandbox-trigger').click();
+    const pop = page.getByTestId('sandbox-popover');
+    await expect(pop).toBeVisible();
+    await expect(page.getByTestId('eval-badge')).toContainText('50/50 PASS');
+    await expect(page.getByTestId('sandbox-details')).toContainText('20261207');
+    await expect(page.getByTestId('sandbox-details')).toContainText('mock');
+    await page.keyboard.press('Escape');
+    await expect(pop).toBeHidden();
+
+    await page.getByTestId('sandbox-trigger').click();
+    await page.getByTestId('eval-drawer-trigger').click();
+    await expect(page.getByTestId('eval-drawer')).toBeVisible();
+    await expect(page.getByTestId('eval-drawer-passed')).toHaveText('50/50');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('eval-drawer')).toBeHidden();
+
+    await page.getByTestId('sandbox-trigger').click();
+    await page.getByTestId('tour-trigger').click();
+    await expect(page.getByTestId('tour-jump')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('tour-jump')).toBeHidden();
+
+    await page.getByTestId('sandbox-trigger').click();
+    await page.getByTestId('reset-trigger').click();
+    await expect(page.getByTestId('toast')).toContainText(/Workspace reset · seed 20261207/);
+    await expect(page.getByTestId('kpi-chain')).toContainText('Verified');
+  });
+
+  test('live sanitized prompt preview tokenizes as you type, before any run', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page);
+    const raw =
+      'Offer for EMP-1042: SSN 900-12-3456, base pay $185,000/yr, reach dana.whitfield@people.invalid ' +
+      'or 555-014-8821. ADA accommodation after surgery approved.';
+    await page.getByTestId('composer-input').fill(raw);
+    const preview = page.getByTestId('live-preview-text');
+    await expect(preview).toContainText('[SSN_REDACTED]');
+    await expect(preview).toContainText('[COMP_REDACTED]');
+    await expect(preview).toContainText(/\[EMP_EMAIL_\d{3}\]/);
+    await expect(preview).toContainText('[MED_REDACTED]');
+    await expect(preview).toContainText('[PHONE_REDACTED]');
+    const text = await preview.innerText();
+    for (const secret of ['900-12-3456', '185,000', 'dana.whitfield', '555-014-8821', 'surgery']) expect(text).not.toContain(secret);
+    await expect(page.getByTestId('preview-leak')).toContainText('0 leaks');
+    await expect(page.getByTestId('preview-count')).toHaveText(/^[6-9] values tokenized$/);
+    // Nothing was run: the preview is purely pre prompt.
+    await expect(page.getByTestId('run-result')).toHaveCount(0);
+
+    // Typing more updates the preview immediately.
+    await page.getByTestId('composer-input').press('End');
+    await page.getByTestId('composer-input').pressSequentially(' cc m.okafor@eng.invalid');
+    await expect(preview).toContainText(/\[EMP_EMAIL_002\]/);
+
+    await page.getByTestId('copy-redacted').click();
+    await expect(page.getByTestId('copy-redacted')).toContainText('Copied');
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toContain('[SSN_REDACTED]');
+    for (const secret of ['900-12-3456', '185,000', 'dana.whitfield', 'm.okafor']) expect(copied).not.toContain(secret);
+  });
+
+  test('Ctrl+Enter runs the governed workflow; memo and receipt JSON export clean', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await open(page);
+    await page.getByTestId('load-preset').click();
+    await page.getByTestId('composer-idem').fill('');
+    await page.getByTestId('composer-input').focus();
+    await page.keyboard.press('Control+Enter');
+    await expect(page.getByTestId('run-result')).toBeVisible();
+    await expect(page.getByTestId('gate-approve')).toBeEnabled();
+    await page.getByTestId('gate-notes').fill('Calibrated against SOP-001; SSN 900-12-3456 verified');
+    await page.getByTestId('gate-approve').click();
+    await expect(page.getByTestId('gate-receipt-hash')).toHaveText(HEX64);
+    const hash = (await page.getByTestId('gate-receipt-hash').innerText()).trim();
+
+    await page.getByTestId('copy-memo').click();
+    await expect(page.getByTestId('copy-memo')).toContainText('Copied');
+    const memo = await page.evaluate(() => navigator.clipboard.readText());
+    expect(memo).toContain('GUARDFLOW HR APPROVAL MEMO');
+    expect(memo).toContain('HUMAN JUDGMENT BOUNDARY');
+    expect(memo).toContain('[SSN_REDACTED]');
+    expect(memo).toContain(hash);
+    expect(memo).toMatch(/\[x\] /);
+    for (const secret of ['900-12-3456', '185,000', 'priya.raman']) expect(memo).not.toContain(secret);
+
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-receipt').click()]);
+    expect(download.suggestedFilename()).toMatch(/^guardflow-receipt-.+\.json$/);
+    const doc = JSON.parse(readFileSync(await download.path(), 'utf8'));
+    expect(doc.algorithm).toBe('SHA-256');
+    expect(doc.receipt.receipt_hash).toBe(hash);
+    expect(doc.receipt.prev_hash).toMatch(HEX64);
+    expect(doc.chain.valid).toBe(true);
+    expect(doc.chain.receipt_in_chain).toBe(true);
+    expect(JSON.stringify(doc)).not.toContain('900-12-3456');
   });
 
   test('architecture graph nodes update the inspector and SVG downloads', async ({ page }) => {
@@ -283,6 +399,9 @@ test.describe('GuardFlow flagship', () => {
               'p',
               'h2, h3',
               '.pill',
+              '.ribbon-item dt',
+              '.ribbon-item dd',
+              '.meta-label',
             ];
             const bad: string[] = [];
             for (const sel of selectors) {

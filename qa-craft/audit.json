@@ -1,0 +1,82 @@
+{
+  "app": "GuardFlow",
+  "base_url": "http://127.0.0.1:8000",
+  "seed": 20261207,
+  "screenshots": [
+    "1440x900-light-workflows.png",
+    "1440x900-dark-workflows.png",
+    "1440x900-light-pii.png",
+    "390x844-light-workflows.png",
+    "390x844-dark-workflows.png"
+  ],
+  "totals": {
+    "console_errors": 0,
+    "horizontal_overflow": 0,
+    "clipped_header_controls": 0,
+    "mobile_touch_targets_below_44px": 0,
+    "punctuation_dashes_in_visible_copy": 0
+  },
+  "pass": true,
+  "shots": [
+    {
+      "file": "1440x900-light-workflows.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "tab": "workflows",
+      "engine_mode": "live",
+      "console_errors": [],
+      "horizontal_overflow": [],
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "punctuation_dashes": []
+    },
+    {
+      "file": "1440x900-dark-workflows.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "tab": "workflows",
+      "engine_mode": "live",
+      "console_errors": [],
+      "horizontal_overflow": [],
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "punctuation_dashes": []
+    },
+    {
+      "file": "1440x900-light-pii.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "tab": "pii",
+      "engine_mode": "live",
+      "console_errors": [],
+      "horizontal_overflow": [],
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "punctuation_dashes": []
+    },
+    {
+      "file": "390x844-light-workflows.png",
+      "viewport": "390x844",
+      "theme": "light",
+      "tab": "workflows",
+      "engine_mode": "live",
+      "console_errors": [],
+      "horizontal_overflow": [],
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "punctuation_dashes": []
+    },
+    {
+      "file": "390x844-dark-workflows.png",
+      "viewport": "390x844",
+      "theme": "dark",
+      "tab": "workflows",
+      "engine_mode": "live",
+      "console_errors": [],
+      "horizontal_overflow": [],
+      "clipped_header_controls": [],
+      "small_touch_targets": [],
+      "punctuation_dashes": []
+    }
+  ]
+}

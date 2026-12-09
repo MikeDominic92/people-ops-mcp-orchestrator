@@ -11,7 +11,7 @@ export function EvalDrawer({ open, onOpenChange, evals }: { open: boolean; onOpe
         <Dialog.Popup className="drawer-popup z-50" data-testid="eval-drawer">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="eyebrow">50-case security eval gate</div>
+              <div className="meta-label">50-case security eval gate</div>
               <Dialog.Title className="text-xl font-semibold mt-1">Eval Status</Dialog.Title>
             </div>
             <Dialog.Close className="btn btn-icon btn-ghost" aria-label="Close eval drawer">
@@ -26,14 +26,14 @@ export function EvalDrawer({ open, onOpenChange, evals }: { open: boolean; onOpe
                 Run <span className="mono num">{evals.run_id}</span> · seed <span className="num">{evals.seed}</span>. Every mandatory threshold is enforced in CI.
               </Dialog.Description>
               <div className="mt-5 grid grid-cols-2 gap-3">
-                <div className="inset p-3">
-                  <div className="eyebrow">Cases passed</div>
+                <div className="well p-3">
+                  <div className="meta-label">Cases passed</div>
                   <div className="text-3xl font-semibold num mt-1" data-testid="eval-drawer-passed">
                     {evals.passed_cases}/{evals.total_cases}
                   </div>
                 </div>
-                <div className="inset p-3">
-                  <div className="eyebrow">Release gate</div>
+                <div className="well p-3">
+                  <div className="meta-label">Release gate</div>
                   <div className="mt-2">
                     <span className={`pill ${evals.release_gate.status === 'PASS' ? 'pill-pass' : 'pill-block'}`}>{evals.release_gate.status}</span>
                   </div>

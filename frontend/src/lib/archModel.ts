@@ -64,7 +64,7 @@ export const ARCH_NODES: ArchNode[] = [
     metric: (e) => `${pct(e?.metrics.hash_chain_validity ?? 1, 0)} Chain Validity`,
     endpoint: 'GET /api/receipts/verify',
     invariant: 'Each receipt hashes canonical JSON plus prev_hash from a 64-zero genesis. Recomputing 1..N pinpoints the first tampered sequence.',
-    verified: (e, h) => `Hash-chain validity ${fixed(e?.metrics.hash_chain_validity ?? 1)} · ${h?.receipt_chain.total_receipts ?? '—'} live receipts`,
+    verified: (e, h) => `Hash-chain validity ${fixed(e?.metrics.hash_chain_validity ?? 1)} · ${h?.receipt_chain.total_receipts ?? 0} live receipts`,
     targets: ['Zscaler', 'GitLab', 'Honeycomb'],
     domains: ['SecOps', 'Enterprise AI', 'Observability'],
   },
