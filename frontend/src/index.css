@@ -25,10 +25,12 @@
 [data-theme="light"] {
   --gf-accent-text: var(--accent-primary);
   --gf-on-accent: var(--ink-on-accent);
+  --gf-control-border: color-mix(in oklch, var(--ink-muted) 72%, var(--border-strong));
 }
 [data-theme="dark"] {
   --gf-accent-text: var(--accent-focus-ring);
   --gf-on-accent: var(--surface-inset);
+  --gf-control-border: color-mix(in oklch, var(--ink-muted) 72%, var(--border-strong));
 }
 
 @layer base {
@@ -107,7 +109,7 @@
     min-height: var(--touch-min);
     padding: 0 1rem;
     border-radius: var(--radius-md);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--gf-control-border);
     background: var(--surface-card);
     color: var(--ink-primary);
     font-size: 14px;
@@ -183,8 +185,8 @@
     width: 100%;
     min-height: var(--touch-min);
     border-radius: var(--radius-md);
-    border: 1px solid var(--border-strong);
-    background: var(--surface-card);
+    border: 1px solid var(--gf-control-border);
+    background: var(--surface-inset);
     color: var(--ink-primary);
     padding: 0.55rem 0.75rem;
     font-size: 14px;
@@ -193,6 +195,9 @@
   select.field {
     appearance: none;
     padding-right: 2.25rem;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
     background-image: linear-gradient(45deg, transparent 50%, var(--ink-secondary) 50%), linear-gradient(135deg, var(--ink-secondary) 50%, transparent 50%);
     background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
     background-size: 5px 5px, 5px 5px;
@@ -243,9 +248,16 @@
   .tab[data-active] svg { color: var(--accent-primary); }
   @media (max-width: 1023px) {
     .tab {
-      padding: 0 0.72rem;
-      gap: 0.4rem;
-      font-size: 13.5px;
+      padding: 0 0.68rem;
+      gap: 0.35rem;
+      font-size: 13px;
+    }
+  }
+  @media (min-width: 640px) and (max-width: 1023px) {
+    .tab {
+      padding: 0 0.56rem;
+      gap: 0.32rem;
+      font-size: 12.75px;
     }
   }
 

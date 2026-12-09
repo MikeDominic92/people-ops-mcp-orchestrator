@@ -49,11 +49,12 @@ export function Card({ children, className = '', testId, as: Tag = 'section', la
 }
 
 export function Kpi({ label, value, hint, tone = 'pass', testId }: { label: string; value: string; hint: string; tone?: 'pass' | 'warn' | 'block'; testId?: string }) {
+  const dotColor = tone === 'pass' ? 'var(--status-pass-fg)' : tone === 'warn' ? 'var(--status-warn-fg)' : 'var(--status-block-fg)';
   return (
     <div className="card p-4 min-w-0" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <span className="eyebrow">{label}</span>
-        <span className={`pill pill-${tone}`}>{tone === 'pass' ? 'Gate held' : tone === 'warn' ? 'Watch' : 'Breach'}</span>
+        <span className="size-2 rounded-full shrink-0" style={{ background: dotColor }} aria-hidden />
       </div>
       <div className="mt-2 text-3xl font-semibold tracking-tight num">{value}</div>
       <div className="mt-1 text-[13px] text-ink-2">{hint}</div>

@@ -309,7 +309,7 @@ test.describe('GuardFlow flagship', () => {
 
   test('architecture card capture 1440x900 light', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await open(page, '?tab=architecture', 'light');
+    await open(page, '?tab=architecture&export=card', 'light');
     await openTab(page, 'architecture');
     const card = page.getByTestId('architecture-card');
     await expect(card).toBeVisible();

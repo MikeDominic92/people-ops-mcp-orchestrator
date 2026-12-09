@@ -28,6 +28,7 @@ function useNarrow(ref: React.RefObject<HTMLElement | null>, threshold = 720) {
 
 export function ArchitectureView({ evals, health, theme }: { evals: EvalReport | null; health: Health | null; theme: string }) {
   const [selected, setSelected] = useState(2);
+  const isExportCard = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('export') === 'card';
   const wrap = useRef<HTMLDivElement>(null);
   const narrow = useNarrow(wrap);
   const node = ARCH_NODES[selected];
@@ -76,15 +77,19 @@ export function ArchitectureView({ evals, health, theme }: { evals: EvalReport |
     <section className="card p-4 sm:p-7 min-w-0" data-testid="architecture-card" aria-labelledby="arch-h">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-3xl">
-          <div className="eyebrow">GuardFlow · Interactive Architecture & Proof Graph</div>
+          <div className="eyebrow">{isExportCard ? 'GuardFlow · Control-Plane Architecture & Statistical Proof' : 'GuardFlow · Interactive Architecture & Proof Graph'}</div>
           <h2 id="arch-h" className="mt-1.5 text-[22px] sm:text-[28px] font-semibold leading-tight">Scoped, scrubbed, traced, human-gated, and receipted.</h2>
-          <p className="mt-1.5 text-[15px] text-ink-2">Every internal ops request passes six deterministic controls before any action. Click a stage to inspect its security contract.</p>
+          <p className="mt-1.5 text-[15px] text-ink-2">{isExportCard ? 'Every internal ops request passes six deterministic pre-prompt, RBAC, human-gate, and SHA-256 controls before any action.' : 'Every internal ops request passes six deterministic controls before any action. Click a stage to inspect its security contract.'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="pill pill-pass num" data-testid="arch-eval-pill"><ShieldCheck size={13} aria-hidden /> {evals ? `${evals.passed_cases}/${evals.total_cases}` : '50/50'} evals pass</span>
-          <button type="button" className="btn btn-primary" onClick={download} data-testid="download-svg">
-            <Download size={16} aria-hidden /> Download Architecture SVG
-          </button>
+          {isExportCard ? (
+            <span className="pill pill-accent num">Deterministic Seed 20261207</span>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={download} data-testid="download-svg">
+              <Download size={16} aria-hidden /> Download Architecture SVG
+            </button>
+          )}
         </div>
       </div>
 
@@ -97,11 +102,11 @@ export function ArchitectureView({ evals, health, theme }: { evals: EvalReport |
               </marker>
             </defs>
             {ARCH_NODES.slice(0, -1).map((_, i) => (
-              <line key={i} x1={V.w / 2} x2={V.w / 2} y1={nodeY(i) + V.nodeH + 2} y2={nodeY(i + 1) - 3} strokeWidth={1.6} markerEnd="url(#arrow-v)" style={{ stroke: i < selected ? 'var(--accent-primary)' : 'var(--border-strong)' }} />
+              <line key={i} x1={V.w / 2} x2={V.w / 2} y1={nodeY(i) + V.nodeH + 2} y2={nodeY(i + 1) - 3} strokeWidth={1.6} markerEnd="url(#arrow-v)" style={{ stroke: i < selected ? 'var(--accent-primary)' : 'var(--gf-control-border)' }} />
             ))}
             {ARCH_NODES.map((n, i) => (
               <g key={n.key} className="arch-node" role="button" tabIndex={0} aria-pressed={i === selected} aria-label={`Stage ${n.num}: ${n.lines.join(' ')}. ${n.metric(evals, health)}`} onClick={() => setSelected(i)} onKeyDown={(e) => onKey(e, i)} data-testid={`arch-node-${n.key}`} data-node-index={i}>
-                <rect className="node-box" x={V.x0} y={nodeY(i)} width={V.nodeW} height={V.nodeH} rx={12} strokeWidth={i === selected ? 2 : 1} style={{ ...(i === selected ? S.soft : S.card), stroke: i <= selected ? 'var(--accent-primary)' : 'var(--border-strong)' }} />
+                <rect className="node-box" x={V.x0} y={nodeY(i)} width={V.nodeW} height={V.nodeH} rx={12} strokeWidth={i === selected ? 2 : 1} style={{ ...(i === selected ? S.soft : S.card), stroke: i <= selected ? 'var(--accent-primary)' : 'var(--gf-control-border)' }} />
                 <rect className="node-focus" x={V.x0 - 4} y={nodeY(i) - 4} width={V.nodeW + 8} height={V.nodeH + 8} rx={15} />
                 <text x={V.x0 + 14} y={nodeY(i) + 27} fontSize={12} fontWeight={600} style={{ ...S.accentText, fontFamily: 'var(--font-mono)' }}>{n.num}</text>
                 <text x={V.x0 + 44} y={nodeY(i) + 27} fontSize={15} fontWeight={650} style={S.ink}>{n.lines.join(' ')}</text>
@@ -118,25 +123,25 @@ export function ArchitectureView({ evals, health, theme }: { evals: EvalReport |
               </marker>
             </defs>
             {/* human-gate feedback loop */}
-            <path d={`M${nodeX(4) + H.nodeW / 2} ${H.y - 2} V ${H.y - 26} H ${nodeX(3) + H.nodeW / 2} V ${H.y - 6}`} fill="none" strokeWidth={1.4} markerEnd="url(#arrow-h)" style={{ stroke: 'var(--border-strong)' }} />
+            <path d={`M${nodeX(4) + H.nodeW / 2} ${H.y - 2} V ${H.y - 26} H ${nodeX(3) + H.nodeW / 2} V ${H.y - 6}`} fill="none" strokeWidth={1.6} markerEnd="url(#arrow-h)" style={{ stroke: 'var(--accent-primary)' }} />
             <text x={(nodeX(4) + nodeX(3)) / 2 + H.nodeW / 2} y={H.y - 34} textAnchor="middle" fontSize={12} style={S.ink2}>Reject / Request Edit feedback loop</text>
             {/* receipt rail */}
             {ARCH_NODES.slice(0, -1).map((_, i) => (
               <g key={i}>
-                <line x1={nodeX(i) + H.nodeW / 2} x2={nodeX(i) + H.nodeW / 2} y1={H.y + H.nodeH} y2={H.rail} strokeDasharray="3 4" style={{ stroke: 'var(--border-strong)' }} />
+                <line x1={nodeX(i) + H.nodeW / 2} x2={nodeX(i) + H.nodeW / 2} y1={H.y + H.nodeH} y2={H.rail} strokeDasharray="3 4" strokeWidth={1.25} style={{ stroke: 'var(--gf-control-border)' }} />
                 <circle cx={nodeX(i) + H.nodeW / 2} cy={H.rail} r={3} style={{ fill: 'var(--accent-primary)' }} />
               </g>
             ))}
             <path d={`M${nodeX(0) + H.nodeW / 2} ${H.rail} H ${nodeX(5) + H.nodeW / 2} V ${H.y + H.nodeH + 6}`} fill="none" strokeWidth={1.6} markerEnd="url(#arrow-h)" className="flow-dash" style={{ stroke: 'var(--accent-primary)' }} />
             <text x={(nodeX(0) + nodeX(5)) / 2 + H.nodeW / 2} y={H.rail + 28} textAnchor="middle" fontSize={12.5} style={S.ink2}>Every stage appends a SHA-256 receipt (prev_hash → receipt_hash) to the tamper-evident chain</text>
             {ARCH_NODES.slice(0, -1).map((_, i) => (
-              <line key={i} x1={nodeX(i) + H.nodeW + 3} x2={nodeX(i + 1) - 4} y1={H.y + H.nodeH / 2} y2={H.y + H.nodeH / 2} strokeWidth={1.6} markerEnd="url(#arrow-h)" className={i < selected ? 'flow-dash' : ''} style={{ stroke: i < selected ? 'var(--accent-primary)' : 'var(--border-strong)' }} />
+              <line key={i} x1={nodeX(i) + H.nodeW + 3} x2={nodeX(i + 1) - 4} y1={H.y + H.nodeH / 2} y2={H.y + H.nodeH / 2} strokeWidth={1.6} markerEnd="url(#arrow-h)" className={i < selected ? 'flow-dash' : ''} style={{ stroke: i < selected ? 'var(--accent-primary)' : 'var(--gf-control-border)' }} />
             ))}
             {ARCH_NODES.map((n, i) => {
               const x = nodeX(i);
               return (
                 <g key={n.key} className="arch-node" role="button" tabIndex={0} aria-pressed={i === selected} aria-label={`Stage ${n.num}: ${n.lines.join(' ')}. ${n.metric(evals, health)}`} onClick={() => setSelected(i)} onKeyDown={(e) => onKey(e, i)} data-testid={`arch-node-${n.key}`} data-node-index={i}>
-                  <rect className="node-box" x={x} y={H.y} width={H.nodeW} height={H.nodeH} rx={14} strokeWidth={i === selected ? 2 : 1} style={{ ...(i === selected ? S.soft : S.card), stroke: i <= selected ? 'var(--accent-primary)' : 'var(--border-strong)' }} />
+                  <rect className="node-box" x={x} y={H.y} width={H.nodeW} height={H.nodeH} rx={14} strokeWidth={i === selected ? 2 : 1} style={{ ...(i === selected ? S.soft : S.card), stroke: i <= selected ? 'var(--accent-primary)' : 'var(--gf-control-border)' }} />
                   <rect className="node-focus" x={x - 5} y={H.y - 5} width={H.nodeW + 10} height={H.nodeH + 10} rx={17} />
                   <text x={x + 16} y={H.y + 28} fontSize={12} fontWeight={600} style={{ ...S.accentText, fontFamily: 'var(--font-mono)' }}>{n.num}</text>
                   <circle cx={x + H.nodeW - 18} cy={H.y + 24} r={4.5} style={S.pass} />
@@ -153,10 +158,10 @@ export function ArchitectureView({ evals, health, theme }: { evals: EvalReport |
         )}
       </div>
 
-      <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 inset p-4 min-w-0" data-testid="node-inspector" data-node={node.key} aria-live="polite">
+      <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 inset p-4 min-w-0 flex flex-col justify-between" data-testid="node-inspector" data-node={node.key} aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="eyebrow flex items-center gap-1.5"><MousePointerClick size={13} aria-hidden /> Node security contract inspector</div>
+            <div className="eyebrow flex items-center gap-1.5">{!isExportCard && <MousePointerClick size={13} aria-hidden />} {isExportCard ? 'Stage security contract' : 'Node security contract inspector'}</div>
             <span className="pill pill-pass">Verified live</span>
           </div>
           <h3 className="mt-2 text-[18px] font-semibold" data-testid="inspector-title">
@@ -169,14 +174,14 @@ export function ArchitectureView({ evals, health, theme }: { evals: EvalReport |
             <dd>{node.invariant}</dd>
             <dt className="text-ink-2 font-medium">Live metric</dt>
             <dd className="num font-medium" data-testid="inspector-metric">{node.verified(evals, health)}</dd>
-            <dt className="text-ink-2 font-medium">Target fit</dt>
+            <dt className="text-ink-2 font-medium">{isExportCard ? 'Domain fit' : 'Target fit'}</dt>
             <dd className="flex flex-wrap gap-1.5">
-              {node.targets.map((t) => <span key={t} className="pill pill-accent normal-case tracking-normal">{t}</span>)}
+              {(isExportCard ? (node.domains ?? node.targets) : node.targets).map((t) => <span key={t} className="pill pill-accent normal-case tracking-normal">{t}</span>)}
             </dd>
           </dl>
         </div>
 
-        <div className="lg:col-span-5 min-w-0" data-testid="proof-bar">
+        <div className="lg:col-span-5 min-w-0 flex flex-col" data-testid="proof-bar">
           <div className="eyebrow mb-2">Verified statistical proof</div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {proof.map(([k, v, id]) => (
@@ -186,10 +191,10 @@ export function ArchitectureView({ evals, health, theme }: { evals: EvalReport |
               </div>
             ))}
           </div>
-          <div className="mt-2.5 inset p-3 text-[13px] flex flex-wrap items-center justify-between gap-2" data-testid="proof-wilson">
+          <div className="mt-auto pt-2.5"><div className="inset p-3 text-[13px] flex flex-wrap items-center justify-between gap-2" data-testid="proof-wilson">
             <span className="text-ink-2 font-medium">Wilson 95% CI (overall)</span>
             <span className="mono num font-semibold">{w ? `[${fixed(w.lower, 3)}, ${fixed(w.upper, 3)}] n=${w.n}` : '—'}</span>
-          </div>
+          </div></div>
         </div>
       </div>
 

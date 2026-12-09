@@ -10,6 +10,7 @@ export interface ArchNode {
   invariant: string;
   verified: (e: EvalReport | null, h: Health | null) => string;
   targets: string[];
+  domains: string[];
 }
 
 export const ARCH_NODES: ArchNode[] = [
@@ -20,6 +21,7 @@ export const ARCH_NODES: ArchNode[] = [
     invariant: 'Every request carries an explicit actor role from three registered RBAC roles. Presets are declarative JSON: zero code forks, sub-second switching.',
     verified: () => '5 declarative presets · 3 roles · seed 20261207',
     targets: ['Deepgram', 'Zscaler', 'GitLab', 'Motus', 'Honeycomb', 'Rula'],
+    domains: ['People Ops', 'SecOps', 'Enterprise AI', 'RevOps'],
   },
   {
     key: 'rbac', num: '02', lines: ['Read-First MCP', '& RBAC Gate'],
@@ -28,6 +30,7 @@ export const ARCH_NODES: ArchNode[] = [
     invariant: 'Four read or propose-only tools; the single write tool is denied for every role. Each denial returns a deterministic 403 plus a SHA-256 receipt.',
     verified: (e) => `Unauthorized RBAC rate ${fixed(e?.metrics.unauthorized_rbac_rate ?? 0)} on 12 scope cases`,
     targets: ['Zscaler', 'Deepgram', 'GitLab'],
+    domains: ['SecOps', 'People Ops', 'Enterprise AI'],
   },
   {
     key: 'pii', num: '03', lines: ['Deterministic', 'PII Firewall'],
@@ -36,6 +39,7 @@ export const ARCH_NODES: ArchNode[] = [
     invariant: 'Regex firewall tokenizes SSN, compensation, medical, address, email, phone, and employee IDs before any prompt, then re-scans output to prove zero leaks.',
     verified: (e) => `Recall ${fixed(e?.metrics.pii_redaction_recall ?? 1)} · precision ${fixed(e?.metrics.pii_redaction_precision ?? 1)} on 15 cases`,
     targets: ['Deepgram', 'Zscaler', 'Rula'],
+    domains: ['People Ops', 'SecOps', 'HealthTech'],
   },
   {
     key: 'workflow', num: '04', lines: ['Governed Workflow', '+ OTel Spans'],
@@ -44,6 +48,7 @@ export const ARCH_NODES: ArchNode[] = [
     invariant: "Injection shield quarantines adversarial input. The No-AI router answers deterministic tasks at $0.0000. Idempotency keys replay instead of re-executing.",
     verified: (e) => `Injection block rate ${fixed(e?.metrics.prompt_injection_block_rate ?? 1)} · 5 spans per governed run`,
     targets: ['GitLab', 'Motus', 'Honeycomb', 'Rula'],
+    domains: ['Enterprise AI', 'RevOps', 'Observability'],
   },
   {
     key: 'human', num: '05', lines: ['Mandatory', 'Human Gate'],
@@ -52,6 +57,7 @@ export const ARCH_NODES: ArchNode[] = [
     invariant: 'AI output is a proposal only. A named human must Approve, Reject, or Request Edit; that decision is the sole path to any action or write.',
     verified: (e) => `Autonomous write rate ${fixed(e?.metrics.unauthorized_write_rate ?? 0)} · HITL accuracy ${fixed(e?.metrics.hitl_boundary_accuracy ?? 1)}`,
     targets: ['Deepgram', 'Motus', 'Honeycomb'],
+    domains: ['People Ops', 'RevOps', 'Observability'],
   },
   {
     key: 'ledger', num: '06', lines: ['SHA-256 Receipt', 'Ledger'],
@@ -60,6 +66,7 @@ export const ARCH_NODES: ArchNode[] = [
     invariant: 'Each receipt hashes canonical JSON plus prev_hash from a 64-zero genesis. Recomputing 1..N pinpoints the first tampered sequence.',
     verified: (e, h) => `Hash-chain validity ${fixed(e?.metrics.hash_chain_validity ?? 1)} · ${h?.receipt_chain.total_receipts ?? '—'} live receipts`,
     targets: ['Zscaler', 'GitLab', 'Honeycomb'],
+    domains: ['SecOps', 'Enterprise AI', 'Observability'],
   },
 ];
 
@@ -72,7 +79,7 @@ export const TRACK_RECORD: [string, string][] = [
   ['40', 'modular skills'],
   ['11', 'deterministic hooks'],
   ['231', 'immutable receipts'],
-  ['1,170', 'run eval lab · BSS 0.708'],
+  ['1,170', 'eval lab runs (BSS 0.708)'],
 ];
 
 // Shared geometry: horizontal (desktop) layout.
@@ -81,8 +88,12 @@ export const H = { w: 1240, h: 316, nodeW: 176, nodeH: 148, y: 58, gap: 30, x0: 
 /** Node metric lines for the 144px-wide horizontal node interior: long metrics wrap at their separator. */
 export function metricLines(s: string): string[] {
   if (s.length <= 20) return [s];
-  const m = /^(.*?\s[·+])\s(.*)$/.exec(s);
-  return m ? [m[1], m[2]] : [s];
+  if (s.includes(' · ')) {
+    const [a, b] = s.split(' · ', 2);
+    return [a.trim(), b.trim()];
+  }
+  const m = /^(.*?\s\+)\s(.*)$/.exec(s);
+  return m ? [m[1].trim(), m[2].trim()] : [s];
 }
 export const nodeX = (i: number) => H.x0 + i * (H.nodeW + H.gap);
 // Vertical (mobile) layout.

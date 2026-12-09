@@ -145,7 +145,7 @@ export function App() {
           <div className="min-w-0 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="pill pill-accent" data-testid="active-profile-pill">{profile.accent_label}</span>
-              <span className="text-[13px] text-ink-2">Target: {profile.company_target}</span>
+              <span className="text-[13px] text-ink-2">Deterministic Seed 20261207 · {profile.domain_archetype}</span>
             </div>
             <h1 id="profile-heading" className="text-[22px] sm:text-[28px] font-semibold leading-tight" data-testid="profile-name">
               {profile.name}

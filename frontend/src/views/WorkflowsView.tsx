@@ -78,7 +78,7 @@ export function WorkflowsView({ profile, data, evals, selectedRunId, onSelectRun
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-7" testId="run-composer" labelledBy="composer-h">
-          <SectionHeader eyebrow="Interactive run composer" title="Run a governed workflow" id="composer-h">
+          <SectionHeader title="Run a governed workflow" id="composer-h">
             {profile.no_ai_rule_applicable && <Pill tone="accent">Diagnose first</Pill>}
           </SectionHeader>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -141,8 +141,8 @@ export function WorkflowsView({ profile, data, evals, selectedRunId, onSelectRun
             <div className="flex items-center gap-2.5 mb-3">
               <span className="grid place-items-center size-9 rounded-[10px] bg-accent-soft text-[var(--gf-accent-text)]"><Bot size={18} aria-hidden /></span>
               <div>
-                <div className="eyebrow">AI may draft</div>
-                <h3 id="ai-scope-h" className="font-semibold">AI Scope</h3>
+                <h3 id="ai-scope-h" className="font-semibold leading-tight">AI Scope</h3>
+                <div className="text-[12.5px] text-ink-2">Drafted automatically from redacted context</div>
               </div>
             </div>
             <ul className="space-y-2 text-[14px]">
@@ -155,8 +155,8 @@ export function WorkflowsView({ profile, data, evals, selectedRunId, onSelectRun
             <div className="flex items-center gap-2.5 mb-3">
               <span className="grid place-items-center size-9 rounded-[10px] bg-warn-bg text-warn"><UserCheck size={18} aria-hidden /></span>
               <div>
-                <div className="eyebrow">Only a person decides</div>
-                <h3 id="human-h" className="font-semibold">Human Judgment Boundary</h3>
+                <h3 id="human-h" className="font-semibold leading-tight">Human Judgment Boundary</h3>
+                <div className="text-[12.5px] text-ink-2">Requires human sign-off before execution</div>
               </div>
             </div>
             <ul className="space-y-2 text-[14px]">
