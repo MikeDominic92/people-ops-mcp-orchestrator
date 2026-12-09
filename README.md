@@ -6,7 +6,7 @@ An HR request desk that pulls SSNs, salaries, card numbers, IBANs, and ADA detai
 [![license](https://img.shields.io/badge/license-MIT-1F5E78?style=flat-square)](LICENSE)
 [![golden evals](https://img.shields.io/badge/golden%20evals-50%2F50-1F5E78?style=flat-square)](golden/results.json)
 
-[Browser demo](#30-second-browser-test) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](docs/DECISIONS.md)
+[Live Browser Demo](https://guardflow-ops-preview.netlify.app/) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](docs/DECISIONS.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">

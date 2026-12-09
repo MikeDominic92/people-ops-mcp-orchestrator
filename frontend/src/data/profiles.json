@@ -1,7 +1,7 @@
 [
   {
     "id": "deepgram-people-ai-ops",
-    "name": "Deepgram People AI Ops",
+    "name": "People AI Operations",
     "company_target": "People AI Operations",
     "domain_archetype": "People AI Ops",
     "tagline": "Day-1 onboarding with pre-prompt SSN and salary tokenization behind an HR calibration approval gate.",
@@ -41,7 +41,7 @@
   },
   {
     "id": "zscaler-security-workflow-ai",
-    "name": "Zscaler Security Workflow AI",
+    "name": "Security Workflow Automation",
     "company_target": "Security Workflow Automation",
     "domain_archetype": "Security Workflow Automation",
     "tagline": "Cross-team access request triage with strict RBAC tool denial and zero-PII audit receipts.",
@@ -79,7 +79,7 @@
   },
   {
     "id": "gitlab-enterprise-ai-ops",
-    "name": "GitLab Enterprise AI Ops",
+    "name": "Enterprise AI Operations",
     "company_target": "Enterprise AI Operations",
     "domain_archetype": "Enterprise AI Ops",
     "tagline": "Diagnose-before-you-build bottleneck router that says 'No AI needed' when a deterministic rule wins.",
@@ -118,7 +118,7 @@
   },
   {
     "id": "motus-revops-automation",
-    "name": "Motus RevOps Automation",
+    "name": "Revenue Operations Automation",
     "company_target": "Revenue Operations Automation",
     "domain_archetype": "RevOps Automation",
     "tagline": "Signed CRM webhook idempotency proof, dead-letter recovery, and human-approved sandbox write-back.",
@@ -155,7 +155,7 @@
   },
   {
     "id": "honeycomb-ai-ops-handoffs",
-    "name": "Honeycomb AI Ops Handoffs",
+    "name": "AI Operations Observability",
     "company_target": "AI Operations Observability",
     "domain_archetype": "Staff AI Ops Observability",
     "tagline": "OpenTelemetry step traces, Wilson CI prompt-regression release blocker, and Sales-to-CS handoff proof.",

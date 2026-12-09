@@ -1,6 +1,6 @@
 {
   "id": "motus-revops-automation",
-  "name": "Motus RevOps Automation",
+  "name": "Revenue Operations Automation",
   "company_target": "Revenue Operations Automation",
   "domain_archetype": "RevOps Automation",
   "tagline": "Signed CRM webhook idempotency proof, dead-letter recovery, and human-approved sandbox write-back.",

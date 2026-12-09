@@ -42,7 +42,7 @@ export function TurnStrip(p: Props) {
         <select id="profile-select" className="select" value={p.profileId} onChange={(e) => p.onProfile(e.target.value)} data-testid="profile-select">
           {PROFILES.map((x) => (
             <option key={x.id} value={x.id}>
-              {x.name}
+              {x.company_target || x.domain_archetype || x.name}
             </option>
           ))}
         </select>

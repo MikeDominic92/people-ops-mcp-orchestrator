@@ -1,6 +1,6 @@
 {
   "id": "honeycomb-ai-ops-handoffs",
-  "name": "Honeycomb AI Ops Handoffs",
+  "name": "AI Operations Observability",
   "company_target": "AI Operations Observability",
   "domain_archetype": "Staff AI Ops Observability",
   "tagline": "OpenTelemetry step traces, Wilson CI prompt-regression release blocker, and Sales-to-CS handoff proof.",
