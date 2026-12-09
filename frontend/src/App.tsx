@@ -127,7 +127,7 @@ export function App() {
 
   return (
     <Tabs.Root value={tab} onValueChange={(v) => setTab(v as TabKey)} className="min-h-dvh flex flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] btn">
+      <a href="#main" className="btn skip-link">
         Skip to content
       </a>
       <TopBar
