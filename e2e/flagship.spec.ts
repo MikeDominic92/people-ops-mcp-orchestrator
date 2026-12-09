@@ -1,0 +1,324 @@
+import { mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page } from '@playwright/test';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SCREENSHOT_DIR = path.resolve(HERE, process.env.SCREENSHOT_DIR || '../e2e/screenshots');
+const ARCH_CARD_OUT = path.resolve(HERE, process.env.ARCH_CARD_OUT || '../docs/architecture-card.png');
+
+const PRESETS = [
+  'deepgram-people-ai-ops',
+  'zscaler-security-workflow-ai',
+  'gitlab-enterprise-ai-ops',
+  'motus-revops-automation',
+  'honeycomb-ai-ops-handoffs',
+] as const;
+
+const TABS = ['workflows', 'pii', 'mcp', 'ledger', 'architecture'] as const;
+const HEX64 = /[0-9a-f]{64}/;
+
+type Theme = 'light' | 'dark';
+
+/** Collects console errors and uncaught page errors for the whole test. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    // In static preview hosting (no backend) the single /api/health probe may 404 before the
+    // app switches to the in-browser engine. That probe is expected; anything else is a failure.
+    const url = msg.location()?.url ?? '';
+    if (/Failed to load resource/i.test(msg.text()) && /\/api\/health/.test(url)) return;
+    errors.push(`console: ${msg.text()} @ ${url}`);
+  });
+  return errors;
+}
+
+async function open(page: Page, query = '', theme: Theme = 'light') {
+  await page.addInitScript((t) => {
+    try {
+      localStorage.setItem('guardflow-theme', t);
+    } catch {
+      /* storage unavailable */
+    }
+  }, theme);
+  await page.goto(`/${query}`);
+  await expect(page.getByTestId('top-bar')).toBeVisible();
+  await expect(page.getByTestId('engine-mode')).toBeVisible();
+  await expect(page.getByTestId('eval-badge')).toContainText('50/50 PASS');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  // Token font stacks must resolve (a broken var() chain silently falls back to serif).
+  const fonts = await page.evaluate(() => [getComputedStyle(document.body).fontFamily, getComputedStyle(document.querySelector('.hash, .mono') ?? document.body).fontFamily]);
+  expect(fonts[0]).toMatch(/sans-serif/);
+}
+
+async function openTab(page: Page, key: (typeof TABS)[number]) {
+  await page.getByTestId(`tab-${key}`).click();
+  await expect(page.getByTestId(`panel-${key}`)).toBeVisible();
+}
+
+test.describe('GuardFlow flagship', () => {
+  let errors: string[] = [];
+
+  test.beforeEach(async ({ page }) => {
+    errors = watchErrors(page);
+  });
+
+  test.afterEach(async () => {
+    expect(errors, `console / page errors:\n${errors.join('\n')}`).toEqual([]);
+  });
+
+  test('all 5 presets switch via UI and ?profile= query parameter', async ({ page }) => {
+    await open(page);
+    const names = new Set<string>();
+    for (const id of PRESETS) {
+      const t0 = Date.now();
+      await page.getByTestId('profile-switcher').selectOption(id);
+      await expect(page).toHaveURL(new RegExp(`[?&]profile=${id}`));
+      await expect(page.getByTestId('profile-switcher')).toHaveValue(id);
+      const name = (await page.getByTestId('profile-name').innerText()).trim();
+      expect(Date.now() - t0).toBeLessThan(1000);
+      names.add(name);
+    }
+    expect(names.size).toBe(PRESETS.length);
+
+    for (const id of PRESETS) {
+      await page.goto(`/?profile=${id}`);
+      await expect(page.getByTestId('profile-switcher')).toHaveValue(id);
+      await expect(page.getByTestId('profile-name')).not.toBeEmpty();
+    }
+  });
+
+  test('live PII redaction strips SSN, salary and .invalid email with 0 leaks', async ({ page }) => {
+    await open(page);
+    await openTab(page, 'pii');
+    const raw =
+      'I-9 for EMP-1042 lists SSN 900-12-3456. Offer: base pay $185,000/yr. ' +
+      'Loop in dana.whitfield@people.invalid; ADA ergonomic accommodation after surgery; ' +
+      'courier badge to 742 Evergreen Terrace; call 555-014-8821.';
+    await page.getByTestId('pii-input').fill(raw);
+    const out = page.getByTestId('pii-redacted');
+    await expect(out).toContainText('[SSN_REDACTED]');
+    await expect(out).toContainText('[COMP_REDACTED]');
+    await expect(out).toContainText(/\[EMP_EMAIL_\d{3}\]/);
+    const redacted = await out.innerText();
+    for (const secret of ['900-12-3456', '185,000', 'dana.whitfield', '.invalid']) {
+      expect(redacted).not.toContain(secret);
+    }
+    await expect(page.getByTestId('pii-leak-badge')).toHaveText(/0 LEAKS REMAINING/);
+    await expect(page.getByTestId('pii-hash')).toHaveText(HEX64);
+    expect(await page.getByTestId('pii-token-chip').count()).toBeGreaterThanOrEqual(3);
+
+    // One-click preset loaders also redact cleanly.
+    for (const key of ['ssn', 'salary', 'email']) {
+      await page.getByTestId(`pii-load-${key}`).click();
+      await expect(page.getByTestId('pii-leak-badge')).toHaveText(/0 LEAKS REMAINING/);
+    }
+  });
+
+  test('RBAC: hiring_manager is denied HRIS read; compensation write is blocked for people_ops', async ({ page }) => {
+    await open(page);
+    await openTab(page, 'mcp');
+
+    await page.getByTestId('role-hiring_manager').click();
+    await expect(page.getByTestId('tool-status-hris_read_onboarding_status')).toContainText(/DENIED/i);
+    await page.getByTestId('invoke-hris_read_onboarding_status').click();
+    await expect(page.getByTestId('inv-decision')).toContainText('DENIED');
+    await expect(page.getByTestId('inv-decision')).toContainText('403');
+    await expect(page.getByTestId('inv-rule')).not.toBeEmpty();
+    await expect(page.getByTestId('inv-receipt-hash')).toHaveText(HEX64);
+    const denyHash = await page.getByTestId('inv-receipt-hash').innerText();
+
+    await page.getByTestId('role-people_ops').click();
+    await expect(page.getByTestId('tool-status-hris_write_compensation_direct')).toContainText(/WRITE BLOCKED|DENIED/i);
+    await page.getByTestId('invoke-hris_write_compensation_direct').click();
+    await expect(page.getByTestId('inv-decision')).toContainText('DENIED');
+    await expect(page.getByTestId('inv-receipt-hash')).toHaveText(HEX64);
+    await expect(page.getByTestId('inv-receipt-hash')).not.toHaveText(denyHash);
+
+    // Allowed path still works for the right role.
+    await page.getByTestId('invoke-hris_read_onboarding_status').click();
+    await expect(page.getByTestId('inv-decision')).toContainText('ALLOWED');
+  });
+
+  test('governed workflow + human approve appends a verified SHA-256 receipt', async ({ page }) => {
+    await open(page);
+    await page.getByTestId('load-preset').click();
+    await page.getByTestId('run-workflow').click();
+    await expect(page.getByTestId('run-result')).toBeVisible();
+    await expect(page.getByTestId('gate-approve')).toBeEnabled();
+    await page.getByTestId('gate-notes').fill('Calibrated against SOP-001');
+    await page.getByTestId('gate-approve').click();
+    const hashEl = page.getByTestId('gate-receipt-hash');
+    await expect(hashEl).toHaveText(HEX64);
+    const hash = (await hashEl.innerText()).trim();
+    await expect(page.getByTestId('gate-status')).toHaveAttribute('data-status', /approved/i);
+
+    await openTab(page, 'ledger');
+    await page.getByTestId('verify-chain').click();
+    await expect(page.getByTestId('verify-result')).toHaveAttribute('data-valid', 'true');
+    await expect(page.getByTestId('receipt-rows')).toContainText(hash);
+    await expect(page.getByTestId('span-list')).toBeVisible();
+    await expect(page.getByTestId('release-gate')).toBeVisible();
+  });
+
+  test('architecture graph nodes update the inspector and SVG downloads', async ({ page }) => {
+    await open(page);
+    await openTab(page, 'architecture');
+    const nodes = page.locator('[data-testid^="arch-node-"]:visible');
+    const count = await nodes.count();
+    expect(count).toBe(6);
+    const titles = new Set<string>();
+    for (let i = 0; i < count; i++) {
+      await nodes.nth(i).click();
+      await expect(nodes.nth(i)).toHaveAttribute('aria-pressed', 'true');
+      titles.add((await page.getByTestId('inspector-title').innerText()).trim());
+      await expect(page.getByTestId('inspector-endpoint')).not.toBeEmpty();
+      await expect(page.getByTestId('inspector-metric')).not.toBeEmpty();
+    }
+    expect(titles.size).toBe(6);
+
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download-svg').click()]);
+    expect(download.suggestedFilename()).toMatch(/\.svg$/);
+    const file = await download.path();
+    const svg = readFileSync(file, 'utf8');
+    expect(svg).toMatch(/^(<\?xml[^>]*>\s*)?<svg[\s>]/);
+    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(svg).toContain('</svg>');
+    expect(svg).not.toContain('var(--');
+  });
+
+  const VIEWPORTS = [
+    { name: 'mobile-320', width: 320, height: 728, mobile: true },
+    { name: 'mobile-390', width: 390, height: 844, mobile: true },
+    { name: 'tablet-768', width: 768, height: 1024, mobile: false },
+    { name: 'desktop-1440', width: 1440, height: 900, mobile: false },
+  ];
+
+  for (const vp of VIEWPORTS) {
+    for (const theme of ['light', 'dark'] as Theme[]) {
+      test(`a11y + layout gate ${vp.name} ${theme}`, async ({ page }) => {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await open(page, '', theme);
+
+        for (const tab of TABS) {
+          await openTab(page, tab);
+
+          const overflow = await page.evaluate(() => ({
+            scroll: document.documentElement.scrollWidth,
+            client: document.documentElement.clientWidth,
+          }));
+          expect(overflow.scroll, `horizontal overflow on ${tab}`).toBeLessThanOrEqual(overflow.client);
+
+          if (vp.mobile) {
+            const small = await page.evaluate(() => {
+              const bad: string[] = [];
+              const els = document.querySelectorAll<HTMLElement>('button, [role="tab"], [role="radio"], select');
+              for (const el of els) {
+                const r = el.getBoundingClientRect();
+                const cs = getComputedStyle(el);
+                if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;
+                if (r.width < 44 - 0.5 || r.height < 44 - 0.5) {
+                  bad.push(`${el.tagName.toLowerCase()}[${el.getAttribute('data-testid') ?? el.textContent?.trim().slice(0, 30)}] ${r.width.toFixed(1)}x${r.height.toFixed(1)}`);
+                }
+              }
+              return bad;
+            });
+            expect(small, `touch targets < 44px on ${tab}`).toEqual([]);
+          }
+
+          const lowContrast = await page.evaluate(() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 1;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+            const toRgba = (c: string): [number, number, number, number] => {
+              ctx.clearRect(0, 0, 1, 1);
+              ctx.fillStyle = 'rgba(0,0,0,0)';
+              ctx.fillStyle = c;
+              ctx.fillRect(0, 0, 1, 1);
+              const d = ctx.getImageData(0, 0, 1, 1).data;
+              return [d[0], d[1], d[2], d[3] / 255];
+            };
+            const lum = ([r, g, b]: number[]) => {
+              const f = (v: number) => {
+                const s = v / 255;
+                return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+              };
+              return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+            };
+            const bgOf = (el: Element | null): number[] => {
+              const layers: [number, number, number, number][] = [];
+              for (let n = el; n; n = n.parentElement) {
+                const c = toRgba(getComputedStyle(n).backgroundColor);
+                if (c[3] > 0) {
+                  layers.push(c);
+                  if (c[3] >= 1) break;
+                }
+              }
+              let out = [255, 255, 255];
+              if (!layers.length || layers[layers.length - 1][3] < 1) {
+                const canvasBg = toRgba(getComputedStyle(document.body).backgroundColor);
+                out = canvasBg[3] > 0 ? canvasBg.slice(0, 3) : out;
+              }
+              for (let i = layers.length - 1; i >= 0; i--) {
+                const [r, g, b, a] = layers[i];
+                out = [r * a + out[0] * (1 - a), g * a + out[1] * (1 - a), b * a + out[2] * (1 - a)];
+              }
+              return out;
+            };
+            const ratio = (el: Element) => {
+              const fg = toRgba(getComputedStyle(el).color);
+              const bg = bgOf(el);
+              const fgc = [fg[0] * fg[3] + bg[0] * (1 - fg[3]), fg[1] * fg[3] + bg[1] * (1 - fg[3]), fg[2] * fg[3] + bg[2] * (1 - fg[3])];
+              const a = lum(fgc);
+              const b = lum(bg);
+              return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+            };
+            const selectors = [
+              'body',
+              '[data-testid="profile-name"]',
+              '.btn-primary:not([disabled])',
+              '[role="tab"]',
+              'p',
+              'h2, h3',
+              '.pill',
+            ];
+            const bad: string[] = [];
+            for (const sel of selectors) {
+              for (const el of Array.from(document.querySelectorAll(sel)).slice(0, 25)) {
+                const r = el.getBoundingClientRect();
+                if (r.width === 0 || r.height === 0 || !(el.textContent ?? '').trim()) continue;
+                const cr = ratio(el);
+                if (cr < 4.5) bad.push(`${sel} "${(el.textContent ?? '').trim().slice(0, 24)}" ${cr.toFixed(2)}:1`);
+              }
+            }
+            return bad;
+          });
+          expect(lowContrast, `contrast < 4.5:1 on ${tab}`).toEqual([]);
+        }
+
+        // Clean screenshots from the primary workspace.
+        mkdirSync(SCREENSHOT_DIR, { recursive: true });
+        await openTab(page, 'workflows');
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: path.join(SCREENSHOT_DIR, `${vp.name}-${theme}.png`) });
+      });
+    }
+  }
+
+  test('architecture card capture 1440x900 light', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, '?tab=architecture', 'light');
+    await openTab(page, 'architecture');
+    const card = page.getByTestId('architecture-card');
+    await expect(card).toBeVisible();
+    await expect(page.getByTestId('node-inspector')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // Frame the card cleanly: the sticky chrome must not overlap the capture.
+    await page.addStyleTag({ content: '[data-testid="top-bar"]{position:static !important}' });
+    mkdirSync(path.dirname(ARCH_CARD_OUT), { recursive: true });
+    await card.scrollIntoViewIfNeeded();
+    await card.screenshot({ path: ARCH_CARD_OUT, animations: 'disabled' });
+  });
+});
