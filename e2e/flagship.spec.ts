@@ -155,10 +155,10 @@ test.describe('GuardFlow flagship', () => {
     await expect(page.getByTestId('gate-approve')).toBeEnabled();
     await page.getByTestId('gate-notes').fill('Calibrated against SOP-001');
     await page.getByTestId('gate-approve').click();
+    await expect(page.getByTestId('gate-status')).toHaveAttribute('data-status', /approved/i);
     const hashEl = page.getByTestId('gate-receipt-hash');
     await expect(hashEl).toHaveText(HEX64);
     const hash = (await hashEl.innerText()).trim();
-    await expect(page.getByTestId('gate-status')).toHaveAttribute('data-status', /approved/i);
 
     await openTab(page, 'ledger');
     await page.getByTestId('verify-chain').click();
@@ -279,6 +279,8 @@ test.describe('GuardFlow flagship', () => {
     await expect(page.getByTestId('gate-approve')).toBeEnabled();
     await page.getByTestId('gate-notes').fill('Calibrated against SOP-001; SSN 900-12-3456 verified');
     await page.getByTestId('gate-approve').click();
+    // The pending run already shows its creation receipt; wait for the decision receipt before reading it.
+    await expect(page.getByTestId('gate-status')).toHaveAttribute('data-status', /approved/i);
     await expect(page.getByTestId('gate-receipt-hash')).toHaveText(HEX64);
     const hash = (await page.getByTestId('gate-receipt-hash').innerText()).trim();
 

@@ -35,7 +35,7 @@ export function GuidedTour({ open, onOpenChange, onJump }: { open: boolean; onOp
     <Dialog.Root open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) setRunning(false); }}>
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop z-50" />
-        <Dialog.Popup className="dialog-popup z-50" data-testid="guided-tour">
+        <Dialog.Popup className="dialog-popup glass z-50" data-testid="guided-tour">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="meta-label">90-second guided tour</div>

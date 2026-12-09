@@ -1,5 +1,6 @@
 /* GuardFlow semantic tokens. Source of truth: /tokens.json (W3C DTCG) and /DESIGN.md.
-   Calm editorial governance desk: cool mineral off white + deep pine teal. */
+   Calm editorial governance desk: cool mineral off white + deep pine teal.
+   Round 3 optical layer: glass is chrome, reading stays matte. */
 @layer tokens, base, materials, components, layouts, responsive, a11y;
 
 @layer tokens {
@@ -31,9 +32,33 @@
     --status-block-fg: oklch(0.46 0.16 25);
     --status-block-bg: oklch(0.955 0.025 25);
 
-    --shadow-panel: inset 0 1px 0 var(--border-rim);
-    --shadow-pop: 0 1px 2px oklch(0.185 0.014 210 / 0.06), 0 10px 28px oklch(0.185 0.014 210 / 0.12);
+    --surface-popover: oklch(1 0 0);
+    --surface-chrome-solid: oklch(0.995 0.001 195);
+
+    /* Elevation: translucent ring + pine tinted ambient shadow + top specular (never muddy gray). */
+    --ring-subtle: oklch(0.36 0.03 200 / 0.15);
+    --shadow-tint-sm: oklch(0.3 0.04 200 / 0.08);
+    --shadow-tint-md: oklch(0.3 0.04 200 / 0.07);
+    --specular-top: oklch(1 0 0 / 0.75);
+    --elev-panel: 0 0 0 1px var(--ring-subtle), 0 1px 2px -1px var(--shadow-tint-sm), 0 4px 14px -4px var(--shadow-tint-md), inset 0 1px 0 var(--specular-top);
+    --shadow-panel: var(--elev-panel);
+    --shadow-pop: 0 1px 2px var(--shadow-tint-sm), 0 12px 32px -6px oklch(0.3 0.05 200 / 0.16);
     --scrim: oklch(0.185 0.014 210 / 0.28);
+
+    /* Optical glass (chrome only): 0.84 alpha keeps ink >= 4.5:1 over any scrolled content. */
+    --glass-tint: oklch(0.993 0.004 192 / 0.84);
+    --glass-sheen: oklch(1 0 0 / 0.24);
+    --glass-rim-hi: oklch(1 0 0 / 0.9);
+    --glass-rim-lo: oklch(0.36 0.03 200 / 0.12);
+    --glass-edge: oklch(0.36 0.03 200 / 0.14);
+    --glass-blur: blur(16px) saturate(175%);
+    --ambient-wash: oklch(0.62 0.1 186 / 0.06);
+
+    /* Tactile primary action: 6% brighter top, 0.24 inner rim. */
+    --btn-rim: oklch(1 0 0 / 0.24);
+    --btn-lift: oklch(0.98 0.02 186);
+    --btn-top: color-mix(in oklch, var(--accent-primary), var(--btn-lift) 6%);
+    --btn-top-hover: color-mix(in oklch, var(--accent-primary-hover), var(--btn-lift) 6%);
 
     --font-sans: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
     --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
@@ -41,19 +66,26 @@
     --radius-md: 6px;
     --radius-lg: 8px;
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --dur-press: 90ms;
     --dur-fast: 140ms;
     --dur-base: 200ms;
     --touch-min: 44px;
     --control-h: 44px;
+    --seg-item-h: 44px;
   }
 
   [data-theme="dark"] {
     color-scheme: dark;
     --surface-canvas: oklch(0.138 0.011 205);
-    --surface-card: oklch(0.178 0.012 205);
+    /* OKLCH lightness ladder: canvas, card +3%, popover +6%, hover +9%, i.e. the resolved values of
+       color-mix(in oklch, canvas, oklch(0.98 0.01 205) N%). Shipped resolved because the build minifies the
+       canvas to lab(), and Chrome then reads that near black hue as powerless and mixes it toward red. */
+    --surface-card: oklch(0.163 0.011 205);
+    --surface-popover: oklch(0.189 0.011 205);
+    --surface-hover: oklch(0.214 0.011 205);
     --surface-inset: oklch(0.115 0.01 205);
-    --surface-hover: oklch(0.205 0.012 205);
     --surface-chrome: oklch(0.15 0.011 205);
+    --surface-chrome-solid: oklch(0.17 0.011 205);
     --ink-primary: oklch(0.945 0.006 200);
     --ink-secondary: oklch(0.785 0.01 200);
     --ink-muted: oklch(0.69 0.01 200);
@@ -74,14 +106,30 @@
     --status-block-fg: oklch(0.76 0.14 25);
     --status-block-bg: oklch(0.245 0.055 25);
 
-    --shadow-pop: inset 0 1px 0 var(--border-rim), 0 12px 32px oklch(0.05 0.01 205 / 0.55);
+    --ring-subtle: oklch(1 0 0 / 0.08);
+    --shadow-tint-sm: oklch(0.06 0.015 205 / 0.4);
+    --shadow-tint-md: oklch(0.06 0.015 205 / 0.5);
+    --specular-top: oklch(1 0 0 / 0.08);
+    --elev-panel: 0 0 0 1px var(--ring-subtle), inset 0 1px 0 var(--specular-top);
+    --shadow-panel: var(--elev-panel);
+    --shadow-pop: 0 0 0 1px var(--ring-subtle), 0 14px 36px -8px oklch(0.05 0.015 205 / 0.6);
     --scrim: oklch(0.05 0.01 205 / 0.6);
+
+    --glass-tint: oklch(0.19 0.012 205 / 0.8);
+    --glass-sheen: oklch(1 0 0 / 0.06);
+    --glass-rim-hi: oklch(1 0 0 / 0.1);
+    --glass-rim-lo: oklch(0.05 0.01 205 / 0.5);
+    --glass-edge: oklch(1 0 0 / 0.09);
+    --ambient-wash: oklch(0.72 0.105 186 / 0.05);
+
+    --btn-rim: oklch(1 0 0 / 0.24);
   }
 
   /* Calmer 36px controls for fine pointers on wide screens; 44px stays the floor elsewhere. */
   @media (min-width: 1024px) and (pointer: fine) {
     :root {
       --control-h: 36px;
+      --seg-item-h: 30px;
     }
   }
 }

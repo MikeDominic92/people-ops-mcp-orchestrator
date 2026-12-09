@@ -1,5 +1,14 @@
 @import "tailwindcss";
 
+/* Tailwind hover: utilities only fire for a real hovering fine pointer (DESIGN.md 3b). */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 /* Font stacks live in styles/tokens.css (self hosted DM Sans + JetBrains Mono); drop Tailwind defaults so they never override. */
 @theme {
   --font-*: initial;
@@ -39,7 +48,8 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background: var(--surface-canvas);
+    /* One restrained pine teal wash at the top edge so the frosted header has depth to refract. */
+    background: radial-gradient(ellipse 80% 220px at 50% -40px, var(--ambient-wash), transparent 72%) no-repeat, var(--surface-canvas);
     color: var(--ink-primary);
     font-size: 14.5px;
     line-height: 1.55;
@@ -65,11 +75,12 @@
 
 @layer components {
   /* Surfaces */
+  /* Ring elevation: transparent border keeps an edge in forced colors; the ring and tint shadow do the work. */
   .panel {
     background: var(--surface-card);
-    border: 1px solid var(--border-subtle);
+    border: 1px solid transparent;
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-panel);
+    box-shadow: var(--elev-panel);
   }
   .well {
     background: var(--surface-inset);
@@ -126,7 +137,8 @@
     justify-content: center;
     gap: 0.45rem;
     min-height: var(--control-h);
-    padding: 0 0.85rem;
+    min-width: var(--control-h);
+    padding: 0 var(--btn-px, 0.85rem);
     border-radius: var(--radius-md);
     border: 1px solid var(--border-strong);
     background: var(--surface-card);
@@ -137,14 +149,21 @@
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
-    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
   }
-  .btn:hover {
-    background: var(--surface-hover);
-    border-color: var(--border-control);
+  /* Optical centering: the icon side gets 2px less padding than the label side. */
+  .btn:not(.btn-icon):has(> svg:first-child) {
+    padding-inline-start: calc(var(--btn-px, 0.85rem) - 2px);
   }
-  .btn:active {
-    transform: scale(0.98);
+  @media (max-width: 639px) {
+    .btn:not(.btn-icon):has(> svg:first-child + .hidden:last-child) {
+      padding-inline: 0;
+    }
+  }
+  /* Press sinks 1px; no scale, so wide buttons never shrink. */
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+    transition-duration: var(--dur-press);
   }
   .btn:disabled {
     cursor: not-allowed;
@@ -167,31 +186,24 @@
     padding: 0;
   }
   .btn-primary {
-    background: var(--accent-primary);
+    background: linear-gradient(180deg, var(--btn-top) 0%, var(--accent-primary) 100%);
+    background-color: var(--accent-primary);
     border-color: var(--accent-primary);
     color: var(--ink-on-accent);
     font-weight: 620;
+    box-shadow: inset 0 1px 0 var(--btn-rim), 0 1px 2px -1px var(--shadow-tint-sm), 0 2px 6px -2px var(--shadow-tint-md);
   }
-  .btn-primary:hover {
-    background: var(--accent-primary-hover);
-    border-color: var(--accent-primary-hover);
+  .btn-primary:active:not(:disabled) {
+    box-shadow: inset 0 1px 0 var(--btn-rim), 0 0 1px -1px var(--shadow-tint-sm), 0 1px 2px -2px var(--shadow-tint-md);
   }
   .btn-ghost {
     border-color: transparent;
     background: transparent;
   }
-  .btn-ghost:hover {
-    border-color: transparent;
-  }
   .btn-quiet {
     border-color: transparent;
     background: transparent;
     color: var(--ink-secondary);
-  }
-  .btn-quiet:hover {
-    color: var(--ink-primary);
-    background: var(--surface-hover);
-    border-color: transparent;
   }
   .btn-quiet[data-done] {
     color: var(--status-pass-fg);
@@ -199,8 +211,6 @@
   .btn-pass { border-color: var(--status-pass-fg); color: var(--status-pass-fg); background: var(--status-pass-bg); }
   .btn-block { border-color: color-mix(in oklch, var(--status-block-fg) 60%, transparent); color: var(--status-block-fg); background: var(--surface-card); }
   .btn-warn { border-color: color-mix(in oklch, var(--status-warn-fg) 60%, transparent); color: var(--status-warn-fg); background: var(--surface-card); }
-  .btn-block:hover { background: var(--status-block-bg); border-color: var(--status-block-fg); }
-  .btn-warn:hover { background: var(--status-warn-bg); border-color: var(--status-warn-fg); }
 
   .field {
     width: 100%;
@@ -212,9 +222,6 @@
     padding: 0.45rem 0.7rem;
     font-size: 14px;
     transition: border-color var(--dur-fast) var(--ease-out);
-  }
-  .field:hover {
-    border-color: var(--ink-muted);
   }
   .field::placeholder { color: var(--ink-muted); opacity: 1; }
   select.field {
@@ -259,10 +266,9 @@
   .pill-neutral { color: var(--ink-secondary); background: var(--surface-inset); border-color: var(--border-subtle); }
   .pill-accent { color: var(--accent-text); background: var(--accent-primary-soft); }
 
-  /* Header + view tabs */
+  /* Header + view tabs (glass material comes from the shared rule in @layer materials) */
   .chrome {
-    background: var(--surface-chrome);
-    border-bottom: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--glass-edge);
   }
   .mark {
     display: grid;
@@ -306,8 +312,6 @@
     background: transparent;
     transition: background-color var(--dur-fast) var(--ease-out);
   }
-  .viewtab:hover { color: var(--ink-primary); }
-  .viewtab:hover::after { background: var(--border-strong); }
   .viewtab[data-active] { color: var(--ink-primary); }
   .viewtab[data-active]::after { background: var(--accent-primary); }
   .viewtab[data-active] svg { color: var(--accent-text); }
@@ -331,7 +335,7 @@
   /* Policy Guardrail Ribbon */
   .ribbon {
     border-bottom: 1px solid var(--border-subtle);
-    background: var(--surface-canvas);
+    background: transparent;
   }
   .ribbon-list {
     display: flex;
@@ -365,9 +369,10 @@
 
   /* At a glance: plain-English business and role-fit strip */
   .glance {
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    border-radius: var(--radius-lg);
     background: var(--surface-card);
+    box-shadow: var(--elev-panel);
   }
   .glance-head {
     display: flex;
@@ -417,19 +422,35 @@
   }
 
   /* Vault tokens in the sanitized preview */
+  /* Vault shielded token chips: frost drawn with tint, sheen, and rim (no backdrop-filter on reading copy). */
   .token-chip {
     display: inline;
-    padding: 0.05rem 0.3rem;
+    padding: 0.08rem 0.34rem 0.08rem 0.26rem;
     border-radius: var(--radius-sm);
     font-family: var(--font-mono);
     font-size: 0.86em;
     font-weight: 600;
+    white-space: nowrap;
+    color: var(--chip-fg);
+    background:
+      linear-gradient(180deg, var(--glass-sheen) 0%, transparent 60%),
+      color-mix(in oklch, var(--chip-bg) 88%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklch, var(--chip-fg) 22%, transparent),
+      inset 0 1px 0 var(--specular-top),
+      0 1px 1px -0.5px var(--shadow-tint-sm);
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
-  .tok-ssn, .tok-medical { color: var(--status-block-fg); background: var(--status-block-bg); }
-  .tok-compensation, .tok-address { color: var(--status-warn-fg); background: var(--status-warn-bg); }
-  .tok-email, .tok-employee_id, .tok-phone { color: var(--accent-text); background: var(--accent-primary-soft); }
+  .token-chip .tok-lock {
+    display: inline-block;
+    vertical-align: -0.1em;
+    margin-right: 0.22rem;
+    opacity: 0.85;
+  }
+  .tok-ssn, .tok-medical { --chip-fg: var(--status-block-fg); --chip-bg: var(--status-block-bg); }
+  .tok-compensation, .tok-address { --chip-fg: var(--status-warn-fg); --chip-bg: var(--status-warn-bg); }
+  .tok-email, .tok-employee_id, .tok-phone { --chip-fg: var(--accent-text); --chip-bg: var(--accent-primary-soft); }
 
   .bar-track { background: var(--surface-inset); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; height: 6px; }
   .bar-fill { background: var(--accent-primary); height: 100%; }
@@ -441,14 +462,13 @@
   .table tr:last-child td { border-bottom: 0; }
 
   /* Floating layers: the only surfaces that cast a shadow */
+  /* Concentric: 8px popover, 4px padding, 4px menu rows. */
   .popover {
     width: min(340px, calc(100vw - 16px));
-    background: var(--surface-card);
     color: var(--ink-primary);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--glass-edge);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-pop);
-    padding: 0.35rem;
+    padding: 4px;
     transform-origin: var(--transform-origin);
     transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
     outline: none;
@@ -462,14 +482,14 @@
     min-height: var(--touch-min);
     padding: 0.4rem 0.6rem;
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-primary);
     text-align: left;
     font-size: 13.5px;
     cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-out);
   }
-  .menu-row:hover { background: var(--surface-hover); }
   .menu-row:disabled { opacity: 0.55; cursor: not-allowed; }
   .menu-row svg { color: var(--ink-secondary); flex-shrink: 0; }
 
@@ -488,11 +508,9 @@
     width: min(620px, calc(100vw - 24px));
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
-    background: var(--surface-card);
     color: var(--ink-primary);
-    border: 1px solid var(--border-strong);
+    border: 1px solid var(--glass-edge);
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-pop);
     padding: 1.25rem;
     transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
   }
@@ -504,10 +522,8 @@
     bottom: 0;
     width: min(440px, 100vw);
     overflow-y: auto;
-    background: var(--surface-card);
     color: var(--ink-primary);
-    border-left: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-pop);
+    border-left: 1px solid var(--glass-edge);
     padding: 1.25rem;
     transition: transform var(--dur-base) var(--ease-out);
   }
@@ -531,7 +547,6 @@
   /* Architecture graph */
   .arch-node { cursor: pointer; outline: none; }
   .arch-node .node-box { transition: stroke var(--dur-fast) var(--ease-out), fill var(--dur-fast) var(--ease-out); }
-  .arch-node:hover .node-box { stroke: var(--accent-primary); }
   .arch-node:focus-visible .node-focus { stroke: var(--accent-focus-ring); stroke-width: 2.5; opacity: 1; }
   .arch-node .node-focus { opacity: 0; fill: none; }
   .flow-dash { stroke-dasharray: 5 7; animation: flow 1.6s linear infinite; }
@@ -545,10 +560,41 @@
 }
 
 @layer components {
-  .btn-toggle[aria-pressed="true"] {
+  /* Segmented filter: 8px track, 3px padding, 5px thumbs (concentric). Active thumb is glass. */
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--radius-lg);
     background: var(--surface-inset);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+  }
+  .seg-item {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: var(--seg-item-h);
+    min-width: var(--seg-item-h);
+    padding: 0 0.7rem;
+    border: 0;
+    border-radius: calc(var(--radius-lg) - 3px);
+    background: transparent;
+    color: var(--ink-secondary);
+    font-size: 13px;
+    font-weight: 560;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .seg-item[aria-pressed="true"] {
     color: var(--ink-primary);
-    border-color: var(--border-subtle);
+  }
+  .seg-item .seg-count {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
   }
   .queue-row {
     display: block;
@@ -562,7 +608,6 @@
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease-out);
   }
-  .queue-row:hover { background: var(--surface-hover); }
   .queue-row.is-active { background: var(--accent-primary-soft); }
   .queue-row.is-active::before {
     content: "";
@@ -575,5 +620,80 @@
   }
   @media (max-width: 639px) {
     .queue-row { padding-inline: 1rem; }
+  }
+}
+
+/* Every hover affordance is gated to a real hovering fine pointer. */
+@layer components {
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) { background-color: var(--surface-hover); border-color: var(--border-control); }
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, var(--btn-top-hover, var(--accent-primary-hover)) 0%, var(--accent-primary-hover) 100%);
+      background-color: var(--accent-primary-hover);
+      border-color: var(--accent-primary-hover);
+    }
+    .btn-ghost:hover:not(:disabled) { border-color: transparent; }
+    .btn-quiet:hover:not(:disabled) { color: var(--ink-primary); background-color: var(--surface-hover); border-color: transparent; }
+    .btn-block:hover:not(:disabled) { background-color: var(--status-block-bg); border-color: var(--status-block-fg); }
+    .btn-warn:hover:not(:disabled) { background-color: var(--status-warn-bg); border-color: var(--status-warn-fg); }
+    .field:hover { border-color: var(--ink-muted); }
+    .viewtab:hover { color: var(--ink-primary); }
+    .viewtab:hover::after { background: var(--border-strong); }
+    .menu-row:hover:not(:disabled) { background: var(--surface-hover); }
+    .seg-item:hover:not([aria-pressed="true"]) { color: var(--ink-primary); background-color: color-mix(in oklch, var(--surface-card) 60%, transparent); }
+    .arch-node:hover .node-box { stroke: var(--accent-primary); }
+    .queue-row:hover { background: var(--surface-hover); }
+    .queue-row.is-active:hover { background: var(--accent-primary-soft); }
+  }
+}
+
+/* Optical glass: the single shared material for chrome surfaces only (DESIGN.md 3a).
+   Header, Sandbox popover, eval drawer, tour dialog, active segment thumb. Never reading panels.
+   Lives last in @layer components so it wins over each surface's base rule. */
+@layer components {
+  .glass,
+  .seg-item[aria-pressed="true"] {
+    background:
+      linear-gradient(180deg, var(--glass-sheen) 0%, transparent 55%),
+      var(--glass-tint);
+    -webkit-backdrop-filter: var(--glass-blur, blur(16px) saturate(175%));
+    backdrop-filter: var(--glass-blur, blur(16px) saturate(175%));
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim-hi),
+      inset 0 -1px 0 var(--glass-rim-lo),
+      var(--shadow-pop);
+  }
+  .seg-item[aria-pressed="true"] {
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim-hi),
+      inset 0 -1px 0 var(--glass-rim-lo),
+      0 0 0 1px var(--ring-subtle),
+      0 1px 2px -1px var(--shadow-tint-sm);
+  }
+  .chrome.glass {
+    box-shadow:
+      inset 0 1px 0 var(--glass-rim-hi),
+      inset 0 -1px 0 var(--glass-rim-lo),
+      0 6px 18px -12px var(--shadow-tint-md);
+  }
+}
+
+@layer a11y {
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .glass,
+    .seg-item[aria-pressed="true"] {
+      background: var(--surface-chrome-solid);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+  @supports not ((-webkit-backdrop-filter: none) or (backdrop-filter: none)) {
+    .glass,
+    .seg-item[aria-pressed="true"] {
+      background: var(--surface-chrome-solid);
+    }
+  }
+  @media (forced-colors: active) {
+    .seg-item[aria-pressed="true"] { outline: 2px solid CanvasText; outline-offset: -2px; }
   }
 }

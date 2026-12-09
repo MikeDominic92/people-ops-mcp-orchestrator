@@ -1,4 +1,4 @@
-import { CheckCircle2, ClipboardCopy, Download, FileText, FlaskConical, PencilLine, Play, ShieldAlert, ShieldCheck, ShieldX, UserCheck, XCircle, Zap } from 'lucide-react';
+import { CheckCircle2, ClipboardCopy, Download, FileText, FlaskConical, Lock, PencilLine, Play, ShieldAlert, ShieldCheck, ShieldX, UserCheck, XCircle, Zap } from 'lucide-react';
 import { useDeferredValue, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { ActionButton, Pill, SectionHeader, StatusPill, copyAction, statusLabel } from '../components/ui';
 import { api } from '../lib/api';
@@ -42,6 +42,7 @@ export function SegmentText({ segments }: { segments: DiffSegment[] }) {
           <span key={i}>{s.text}</span>
         ) : (
           <span key={i} className={`token-chip tok-${s.category}`} title={`${CATEGORY_LABEL[s.category] ?? s.category} tokenized`} data-testid="preview-token">
+            <Lock size={10} strokeWidth={2.5} className="tok-lock" aria-hidden />
             {s.token}
           </span>
         ),
@@ -108,8 +109,8 @@ export function WorkflowsView({ profile, data, selectedRunId, onSelectRun, onCha
   }
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <section className="panel lg:col-span-8 min-w-0" data-testid="run-composer" aria-labelledby="composer-h">
           <div className="px-4 sm:px-5 pt-4 sm:pt-5">
             <SectionHeader
@@ -262,7 +263,7 @@ export function WorkflowsView({ profile, data, selectedRunId, onSelectRun, onCha
         </aside>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <HumanGate
           run={selected}
           profile={profile}
@@ -273,10 +274,10 @@ export function WorkflowsView({ profile, data, selectedRunId, onSelectRun, onCha
         <section className="panel lg:col-span-4 min-w-0 self-start" data-testid="run-queue" aria-labelledby="queue-h">
           <div className="px-4 sm:px-5 pt-4 sm:pt-5">
             <SectionHeader title="Run queue" id="queue-h" description={`${runs.length} runs in this workspace`} />
-            <div className="flex flex-wrap gap-1 mb-2" role="group" aria-label="Filter runs">
+            <div className="seg mb-3" role="group" aria-label="Filter runs" data-testid="run-filter">
               {FILTERS.map((f) => (
-                <button key={f.key} type="button" className="btn btn-quiet btn-toggle !px-2.5 text-[13px]" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
-                  {f.label} <span className="num text-ink-3">{runs.filter(f.match).length}</span>
+                <button key={f.key} type="button" className="seg-item" aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>
+                  {f.label} <span className="seg-count">{runs.filter(f.match).length}</span>
                 </button>
               ))}
             </div>

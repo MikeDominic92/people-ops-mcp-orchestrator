@@ -49,7 +49,7 @@ export function LedgerView({ data, evals, selectedRunId, onSelectRun, version }:
   const gatePass = evals?.release_gate.status === 'PASS';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Card testId="otel-trace" labelledBy="trace-h">
         <SectionHeader description="OpenTelemetry step trace for the selected run." title="Span waterfall" id="trace-h">
           <span className={`pill ${gatePass ? 'pill-pass' : 'pill-block'}`} data-testid="release-gate">

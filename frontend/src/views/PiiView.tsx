@@ -43,8 +43,8 @@ export function PiiView({ profile }: { profile: Profile }) {
   const leaks = result ? (result.leak_check_passed ? 0 : 1) : 0;
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Card testId="pii-raw" labelledBy="pii-raw-h">
           <SectionHeader description="Never leaves the firewall." title="Raw internal input" id="pii-raw-h">
             <Pill tone="block">Contains PII</Pill>
@@ -56,9 +56,8 @@ export function PiiView({ profile }: { profile: Profile }) {
               </button>
             ))}
           </div>
-          <label htmlFor="pii-input" className="label">Synthetic raw text (edit freely; redaction runs live)</label>
+          <label htmlFor="pii-input" className="label">Raw text (edit freely; redaction runs live)</label>
           <textarea id="pii-input" className="field min-h-[220px] mono text-[13px]" value={text} onChange={(e) => setText(e.target.value)} data-testid="pii-input" spellCheck={false} />
-          <p className="mt-2 text-[12.5px] text-ink-2">All samples are synthetic: 900-series SSNs, 555-01xx phones, RFC 2606 domains.</p>
         </Card>
 
         <Card testId="pii-safe" labelledBy="pii-safe-h">
@@ -76,6 +75,7 @@ export function PiiView({ profile }: { profile: Profile }) {
                 <span key={i}>{s.text}</span>
               ) : (
                 <span key={i} className={`token-chip tok-${s.category}`} title={`${CATEGORY_LABEL[s.category] ?? s.category} tokenized`} data-testid="pii-token-chip">
+                  <Lock size={10} strokeWidth={2.5} className="tok-lock" aria-hidden />
                   {s.token}
                 </span>
               ),
@@ -114,7 +114,7 @@ export function PiiView({ profile }: { profile: Profile }) {
           <ul className="divide-y divide-line border-y border-line" data-testid="pii-vault-rows">
             {result.tokens.map((t, i) => (
               <li key={`${t.token}-${i}`} className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)_auto] gap-x-4 gap-y-1 py-2.5 items-center text-[13.5px]">
-                <span><span className={`token-chip tok-${t.category}`}>{t.token}</span></span>
+                <span><span className={`token-chip tok-${t.category}`}><Lock size={10} strokeWidth={2.5} className="tok-lock" aria-hidden />{t.token}</span></span>
                 <span className="text-ink-2">{CATEGORY_LABEL[t.category] ?? t.category}</span>
                 <span className="flex items-center gap-2 min-w-0">
                   <ArrowRight size={14} className="text-ink-3 shrink-0" aria-hidden />

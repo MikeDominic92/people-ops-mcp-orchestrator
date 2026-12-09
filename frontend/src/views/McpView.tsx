@@ -41,7 +41,7 @@ export function McpView({ profile, version, onChanged }: { profile: Profile; ver
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Card testId="mcp-matrix" labelledBy="mcp-h">
         <SectionHeader description="Read first MCP registry. RBAC is enforced before any call." title="Tool capability matrix" id="mcp-h" />
         <div className="flex flex-wrap items-center gap-2 mb-4" role="radiogroup" aria-label="Active role">
@@ -79,7 +79,7 @@ export function McpView({ profile, version, onChanged }: { profile: Profile; ver
         </ul>
       </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <Card className="lg:col-span-7" testId="mcp-result" labelledBy="inv-h">
           <SectionHeader description="Live invocation result" title={last ? last.tool_name : 'Invoke a tool to see the verdict'} id="inv-h">
             {last && (

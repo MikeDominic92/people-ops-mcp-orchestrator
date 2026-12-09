@@ -8,7 +8,7 @@ export function EvalDrawer({ open, onOpenChange, evals }: { open: boolean; onOpe
     <Dialog.Root open={open} onOpenChange={(o) => onOpenChange(o)}>
       <Dialog.Portal>
         <Dialog.Backdrop className="dialog-backdrop z-50" />
-        <Dialog.Popup className="drawer-popup z-50" data-testid="eval-drawer">
+        <Dialog.Popup className="drawer-popup glass z-50" data-testid="eval-drawer">
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="meta-label">50-case security eval gate</div>

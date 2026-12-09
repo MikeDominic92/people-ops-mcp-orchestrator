@@ -124,7 +124,7 @@ export function AtAGlance({ profile, onJump, onChanged }: { profile: Profile; on
   }
 
   return (
-    <section className="glance mb-4" aria-labelledby="glance-h" data-testid="at-a-glance" data-hidden={hidden ? 'true' : 'false'}>
+    <section className="glance mb-5" aria-labelledby="glance-h" data-testid="at-a-glance" data-hidden={hidden ? 'true' : 'false'}>
       <div className="glance-head">
         <h2 id="glance-h" className="meta-label !mb-0">At a glance</h2>
         <button type="button" className="btn btn-quiet glance-toggle" onClick={toggle} aria-expanded={!hidden} aria-controls="glance-body" data-testid="glance-toggle">

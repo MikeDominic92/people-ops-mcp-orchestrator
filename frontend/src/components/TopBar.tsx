@@ -50,7 +50,7 @@ export function TopBar(p: Props) {
   }
 
   return (
-    <header className="chrome sticky top-0 z-40" data-testid="top-bar">
+    <header className="chrome glass sticky top-0 z-40" data-testid="top-bar">
       <div className="mx-auto max-w-[1440px] px-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
           <a href="#main" className="flex items-center gap-2 min-w-0 min-h-[44px] rounded-md no-underline text-ink" aria-label="GuardFlow, Internal Ops AI Control Plane">
@@ -89,10 +89,10 @@ export function TopBar(p: Props) {
               </Popover.Trigger>
               <Popover.Portal>
                 <Popover.Positioner side="bottom" align="end" sideOffset={6} collisionPadding={8} className="z-50">
-                  <Popover.Popup className="popover" data-testid="sandbox-popover">
+                  <Popover.Popup className="popover glass" data-testid="sandbox-popover">
                     <div className="px-2.5 pt-2 pb-2.5">
                       <Popover.Title className="panel-title">Sandbox &amp; Evals</Popover.Title>
-                      <Popover.Description className="text-[12.5px] text-ink-2 mt-0.5">Synthetic data only. Nothing here touches a real HRIS.</Popover.Description>
+                      <Popover.Description className="text-[12.5px] text-ink-2 mt-0.5">Synthetic data only: 900 series SSNs, 555 01xx phones, reserved domains. Nothing here touches a real HRIS.</Popover.Description>
                     </div>
                     <div className="border-y border-line py-1">
                         <button type="button" className="menu-row" onClick={() => then(p.onOpenEvals)} data-testid="eval-drawer-trigger">

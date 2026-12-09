@@ -174,7 +174,7 @@ export function App() {
       </div>
 
       <main id="main" className="flex-1 mx-auto w-full max-w-[1440px] px-3 sm:px-6 pt-4 sm:pt-5 pb-10 min-w-0" data-testid="app-main" data-profile={profileId} data-engine={mode ?? 'detecting'}>
-        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <div className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h1 className="text-[19px] sm:text-[20px] font-semibold leading-tight" data-testid="profile-name">
             {profile.name}
           </h1>
