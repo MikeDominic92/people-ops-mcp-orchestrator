@@ -1,0 +1,37 @@
+{
+  "id": "motus-revops-automation",
+  "name": "Motus RevOps Automation",
+  "company_target": "Motus (#19)",
+  "domain_archetype": "RevOps Automation",
+  "tagline": "Signed CRM webhook idempotency proof, dead-letter recovery, and human-approved sandbox write-back.",
+  "default_role": "people_ops",
+  "primary_workflow_type": "crm_webhook_writeback",
+  "accent_label": "RevOps",
+  "sample_pii_input": "Signed CRM webhook: account owner alex.kim@revops.invalid (+1-555-014-3390) closed-won renewal; rep bonus $25,000 pending. Billing contact at 88 Oak Ave.",
+  "sample_workflow_title": "Process signed CRM closed-won webhook",
+  "sample_workflow_prompt": "Process the signed CRM closed-won webhook for the renewal owned by alex.kim@revops.invalid. Verify the HMAC signature, check the idempotency key, recover the dead-letter retry, and draft a sandbox write-back for RevOps approval.",
+  "ai_scope": [
+    "Verify webhook signature and idempotency key before any processing",
+    "Summarize dead-letter queue retries and propose recovery order",
+    "Draft a sandbox-only CRM write-back diff citing SOP-012 and SOP-013"
+  ],
+  "human_boundary": [
+    "RevOps lead approves every CRM write-back (sandbox first)",
+    "Finance approves commission or bonus changes",
+    "Production CRM writes are human-executed only"
+  ],
+  "recommended_mcp_tools": [
+    "kb_search_people_policy",
+    "workflow_propose_checklist"
+  ],
+  "no_ai_rule_applicable": true,
+  "kpi_highlights": {
+    "duplicate_webhooks_suppressed": "100%",
+    "dead_letter_recovered": "3/3",
+    "autonomous_crm_writes": 0,
+    "idempotency_replay_ms": 4
+  },
+  "proof_anchor": "Idempotent CRM webhooks, dead-letter recovery, and approval-gated write-backs.",
+  "sample_webhook_idempotency_key": "crm-webhook-evt-7f3a91-closedwon",
+  "no_ai_sample_prompt": "Duplicate webhook received for event evt-7f3a91 with the same idempotency key; suppress the duplicate webhook delivery."
+}

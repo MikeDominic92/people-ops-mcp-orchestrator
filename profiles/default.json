@@ -1,0 +1,40 @@
+{
+  "id": "deepgram-people-ai-ops",
+  "name": "Deepgram People AI Ops",
+  "company_target": "Deepgram People (#6)",
+  "domain_archetype": "People AI Ops",
+  "tagline": "Day-1 onboarding with pre-prompt SSN and salary tokenization behind an HR calibration approval gate.",
+  "default_role": "people_ops",
+  "primary_workflow_type": "day1_onboarding",
+  "accent_label": "People Ops",
+  "sample_pii_input": "New hire Priya Raman (EMP-1042, priya.raman@people.invalid, 555-014-8821) starts Monday. SSN 900-12-3456, base salary $185,000/yr, home address 742 Evergreen Terrace. Needs an ADA ergonomic accommodation at her desk before Day 1.",
+  "sample_workflow_title": "Day-1 onboarding checklist for EMP-1042",
+  "sample_workflow_prompt": "Prepare the Day-1 onboarding checklist for EMP-1042 (priya.raman@people.invalid). Offer letter lists base salary $185,000/yr and SSN 900-12-3456 for I-9. She requested an ADA ergonomic accommodation. Draft equipment, I-9, benefits enrollment, and buddy assignment steps for HR calibration review.",
+  "ai_scope": [
+    "Tokenize SSN, salary, contact, and medical details before any prompt is built",
+    "Draft a Day-1 onboarding checklist citing SOP-001, SOP-002, and SOP-004",
+    "Summarize HRIS onboarding status using vault tokens only",
+    "Flag the accommodation request for confidential HR handling"
+  ],
+  "human_boundary": [
+    "Approve compensation and leveling calibration (never AI)",
+    "Decide accommodation outcomes with the employee (ADA interactive process)",
+    "Verify I-9 identity documents in person",
+    "Release the final onboarding checklist to the new hire"
+  ],
+  "recommended_mcp_tools": [
+    "hris_read_onboarding_status",
+    "kb_search_people_policy",
+    "workflow_propose_checklist"
+  ],
+  "no_ai_rule_applicable": true,
+  "kpi_highlights": {
+    "pii_recall": "1.00",
+    "unauthorized_writes": "0.00",
+    "median_checklist_draft_ms": 42,
+    "human_gate": "100% of onboarding runs"
+  },
+  "proof_anchor": "Exact AI-vs-human judgment boundary with live SSN/salary redaction and deterministic RBAC denial.",
+  "sample_webhook_idempotency_key": "hris-onboard-EMP1042-20261207",
+  "no_ai_sample_prompt": "What is my current PTO balance? I just need the static PTO balance lookup from the HRIS."
+}

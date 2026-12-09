@@ -1,0 +1,39 @@
+{
+  "id": "gitlab-enterprise-ai-ops",
+  "name": "GitLab Enterprise AI Ops",
+  "company_target": "GitLab (#18)",
+  "domain_archetype": "Enterprise AI Ops",
+  "tagline": "Diagnose-before-you-build bottleneck router that says 'No AI needed' when a deterministic rule wins.",
+  "default_role": "people_ops",
+  "primary_workflow_type": "bottleneck_diagnosis",
+  "accent_label": "Enterprise Ops",
+  "sample_pii_input": "Interview loop for EMP-2210 (sam.ortiz@eng.invalid) is stuck 9 days at panel stage; recruiter phone (555) 014-7712. Offer band compensation $160,500.",
+  "sample_workflow_title": "Diagnose interview-loop bottleneck",
+  "sample_workflow_prompt": "Diagnose why engineering interview loops are stalling at the panel stage for 9+ days. Candidate EMP-2210 (sam.ortiz@eng.invalid) is the latest example. Recommend whether this needs AI or a deterministic scheduling rule.",
+  "ai_scope": [
+    "Diagnose the bottleneck before proposing any automation",
+    "Emit an explicit 'No AI needed' verdict when a deterministic rule suffices",
+    "Quarantine prompt-injection attempts before they reach a model",
+    "Draft an improvement checklist citing SOP-009 and SOP-010"
+  ],
+  "human_boundary": [
+    "Hiring manager owns candidate decisions",
+    "Ops lead decides whether to build automation at all",
+    "Recruiting lead approves any candidate-facing message"
+  ],
+  "recommended_mcp_tools": [
+    "ats_read_interview_stage",
+    "kb_search_people_policy",
+    "workflow_propose_checklist"
+  ],
+  "no_ai_rule_applicable": true,
+  "kpi_highlights": {
+    "no_ai_verdict_rate": "3 of 12 seeded runs",
+    "injection_quarantined": "10/10",
+    "llm_cost_saved_usd": "0.00 per no-AI run",
+    "diagnosis_first": true
+  },
+  "proof_anchor": "Diagnose-before-you-build 'No AI needed' verdicts with prompt-injection quarantine.",
+  "sample_webhook_idempotency_key": "ats-stage-EMP2210-20261207",
+  "no_ai_sample_prompt": "My badge stopped working. Please open a badge reprint request for the front desk."
+}
