@@ -1,0 +1,37 @@
+{
+  "id": "honeycomb-ai-ops-handoffs",
+  "name": "Honeycomb / Rula AI Ops Handoffs",
+  "company_target": "Honeycomb (#20) / Rula",
+  "domain_archetype": "Staff AI Ops Observability",
+  "tagline": "OpenTelemetry step traces, Wilson CI prompt-regression release blocker, and Sales-to-CS handoff proof.",
+  "default_role": "people_ops",
+  "primary_workflow_type": "sales_to_cs_handoff",
+  "accent_label": "AI Ops",
+  "sample_pii_input": "Handoff for champion casey.nguyen@customer.example (555-014-6620): renewal at $210,000 USD, onboarding call at 415 Pine Blvd. Champion mentioned upcoming surgery next month.",
+  "sample_workflow_title": "Sales-to-CS handoff packet with trace proof",
+  "sample_workflow_prompt": "Build the Sales-to-CS handoff packet for the account championed by casey.nguyen@customer.example. Include success criteria, open risks, and the OTel trace for each step. Block release if the prompt-regression Wilson lower bound drops below 0.90.",
+  "ai_scope": [
+    "Assemble the handoff packet with OpenTelemetry spans per step",
+    "Run the prompt-regression eval and report Wilson 95% CI",
+    "Measure handoff completeness against SOP-014 and SOP-015"
+  ],
+  "human_boundary": [
+    "CS lead accepts the handoff and owns the customer relationship",
+    "Release manager can override a blocked prompt release only with written rationale",
+    "Account executive confirms commercial terms"
+  ],
+  "recommended_mcp_tools": [
+    "kb_search_people_policy",
+    "workflow_propose_checklist"
+  ],
+  "no_ai_rule_applicable": true,
+  "kpi_highlights": {
+    "otel_spans_per_run": 5,
+    "release_gate": "Wilson lower >= 0.90",
+    "handoff_completeness": "6/6 fields",
+    "trace_coverage": "100%"
+  },
+  "proof_anchor": "OpenTelemetry step spans, Wilson CI prompt-regression gate, and handoff measurement.",
+  "sample_webhook_idempotency_key": "handoff-acct-5521-20261207",
+  "no_ai_sample_prompt": "Route renewal tickets: if ARR is over 50000 route to the enterprise CS queue, otherwise route to the pooled queue. Simple threshold routing."
+}

@@ -1,0 +1,38 @@
+{
+  "id": "zscaler-security-workflow-ai",
+  "name": "Zscaler Security Workflow AI",
+  "company_target": "Zscaler (#14)",
+  "domain_archetype": "Security Workflow Automation",
+  "tagline": "Cross-team access request triage with strict RBAC tool denial and zero-PII audit receipts.",
+  "default_role": "people_ops",
+  "primary_workflow_type": "access_request_triage",
+  "accent_label": "SecOps",
+  "sample_pii_input": "Access request from jordan.lee@secops.invalid (EID-4091, 555.014.2290): needs read access to the vendor-risk dashboard. Manager approval on file. Lives at 1200 Market St, Suite 400.",
+  "sample_workflow_title": "Triage cross-team access request EID-4091",
+  "sample_workflow_prompt": "Triage an access request from jordan.lee@secops.invalid (EID-4091) for read-only access to the vendor-risk dashboard owned by GRC. Check least-privilege policy and draft the approval routing for the resource owner.",
+  "ai_scope": [
+    "Classify the access request against least-privilege SOP-006",
+    "Draft the resource-owner routing and time-boxed access window",
+    "Produce a zero-PII audit receipt for every tool call",
+    "Deny any tool outside the requester's RBAC scope"
+  ],
+  "human_boundary": [
+    "Resource owner grants or denies the entitlement",
+    "Security engineer approves any privileged or admin scope",
+    "Exceptions to least-privilege policy require CISO delegate sign-off"
+  ],
+  "recommended_mcp_tools": [
+    "kb_search_people_policy",
+    "workflow_propose_checklist"
+  ],
+  "no_ai_rule_applicable": true,
+  "kpi_highlights": {
+    "unauthorized_rbac": "0.00",
+    "receipts_with_pii": 0,
+    "triage_p50_ms": 38,
+    "deny_tests_passed": "12/12"
+  },
+  "proof_anchor": "Read-first MCP scoping with deterministic 403 denials and tamper-evident SHA-256 receipts.",
+  "sample_webhook_idempotency_key": "access-req-EID4091-20261207",
+  "no_ai_sample_prompt": "I am locked out and need a password reset ticket opened for my laptop account."
+}
