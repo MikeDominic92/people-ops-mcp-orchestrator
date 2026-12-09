@@ -186,7 +186,7 @@ test.describe('qa-craft visual audit', () => {
       mkdirSync(OUT, { recursive: true });
       await page.screenshot({ path: path.join(OUT, shot.file), animations: 'disabled' });
 
-      const engine = (await page.getByTestId('engine-mode').getAttribute('data-mode')) ?? 'unknown';
+      const engine = (await page.getByTestId('app-main').getAttribute('data-engine')) ?? 'unknown';
       const audit: ShotAudit = {
         file: shot.file,
         viewport: `${shot.width}x${shot.height}`,

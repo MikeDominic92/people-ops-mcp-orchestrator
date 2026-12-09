@@ -45,7 +45,8 @@ async function open(page: Page, query = '', theme: Theme = 'light') {
   }, theme);
   await page.goto(`/${query}`);
   await expect(page.getByTestId('top-bar')).toBeVisible();
-  await expect(page.getByTestId('engine-mode')).toBeVisible();
+  // Engine and seed details live inside Sandbox & Evals; the main region carries the mode attribute.
+  await expect(page.getByTestId('app-main')).toHaveAttribute('data-engine', /static|live/);
   // The quiet Policy Guardrail Ribbon replaces the old KPI card grid and loud header badges.
   await expect(page.getByTestId('guardrail-ribbon')).toBeVisible();
   await expect(page.getByTestId('kpi-chain')).toContainText('Verified');
@@ -171,7 +172,7 @@ test.describe('GuardFlow flagship', () => {
     await open(page);
     const ribbon = page.getByTestId('guardrail-ribbon');
     await expect(page.getByTestId('kpi-pii-recall')).toHaveText(/PII Recall\s*100%/);
-    await expect(page.getByTestId('kpi-rbac')).toHaveText(/Unauthorized RBAC\s*0\.00%/);
+    await expect(page.getByTestId('kpi-rbac')).toHaveText(/Blocked tool attempts\s*0\.00%/);
     await expect(page.getByTestId('kpi-writes')).toHaveText(/Autonomous Writes\s*0\.00%/);
     await expect(page.getByTestId('kpi-chain')).toHaveText(/Audit Chain\s*Verified/);
     const box = await ribbon.boundingBox();
@@ -182,6 +183,28 @@ test.describe('GuardFlow flagship', () => {
     await expect(page.getByTestId('top-bar').getByText('90s Tour')).toHaveCount(0);
   });
 
+  test('At a glance strip explains the value, fits the role, and runs one plain-English demo', async ({ page }) => {
+    await open(page, '?profile=deepgram-people-ai-ops');
+    const glance = page.getByTestId('at-a-glance');
+    await expect(glance).toBeVisible();
+    await expect(page.getByTestId('glance-proofs').locator('li')).toHaveCount(3);
+    await page.getByTestId('glance-action').click();
+    await expect(page.getByTestId('panel-pii')).toBeVisible();
+    await expect(page.getByTestId('glance-takeaway')).toContainText('safe placeholders');
+
+    await page.getByTestId('profile-switcher').selectOption('zscaler-security-workflow-ai');
+    await expect(page.getByTestId('glance-action')).toHaveText(/See Unsafe Pay Change Blocked/);
+    await page.getByTestId('glance-action').click();
+    await expect(page.getByTestId('panel-mcp')).toBeVisible();
+    await expect(page.getByTestId('glance-takeaway')).toContainText('stopped and logged');
+
+    await page.getByTestId('glance-toggle').click();
+    await expect(page.getByTestId('glance-toggle')).toHaveText(/Show summary/);
+    await expect(page.getByTestId('glance-solves')).toHaveCount(0);
+    await page.getByTestId('glance-toggle').click();
+    await expect(page.getByTestId('glance-solves')).toBeVisible();
+  });
+
   test('Sandbox & Evals popover houses evals, tour, reset, and seed details', async ({ page }) => {
     await open(page);
     await page.getByTestId('sandbox-trigger').click();
@@ -190,6 +213,7 @@ test.describe('GuardFlow flagship', () => {
     await expect(page.getByTestId('eval-badge')).toContainText('50/50 PASS');
     await expect(page.getByTestId('sandbox-details')).toContainText('20261207');
     await expect(page.getByTestId('sandbox-details')).toContainText('mock');
+    await expect(page.getByTestId('engine-mode')).toHaveAttribute('data-mode', /static|live/);
     await page.keyboard.press('Escape');
     await expect(pop).toBeHidden();
 

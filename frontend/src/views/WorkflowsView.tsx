@@ -133,7 +133,7 @@ export function WorkflowsView({ profile, data, selectedRunId, onSelectRun, onCha
                 <input id="wf-title" className="field" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={onSubmitKey} />
               </div>
               <div className="min-w-0">
-                <label className="label" htmlFor="idem-key">Idempotency key <span className="font-normal text-ink-3">(optional)</span></label>
+                <label className="label" htmlFor="idem-key" title="Idempotency key">Duplicate-run guard <span className="font-normal text-ink-3">(optional)</span></label>
                 <input id="idem-key" className="field mono text-[13px]" value={idemKey} onChange={(e) => setIdemKey(e.target.value)} onKeyDown={onSubmitKey} placeholder="whk…" data-testid="composer-idem" />
               </div>
             </div>

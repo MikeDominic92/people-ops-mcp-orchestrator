@@ -1,6 +1,7 @@
 import { Tabs } from '@base-ui/react/tabs';
-import { Fingerprint, GitBranch, KeyRound, Network, ScrollText, ShieldCheck, Workflow } from 'lucide-react';
+import { Fingerprint, KeyRound, Network, ScrollText, ShieldCheck, Workflow } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AtAGlance } from './components/AtAGlance';
 import { EvalDrawer } from './components/EvalDrawer';
 import { GuidedTour, type TabKey } from './components/GuidedTour';
 import { TopBar, type TabDef } from './components/TopBar';
@@ -15,11 +16,11 @@ import { PiiView } from './views/PiiView';
 import { WorkflowsView } from './views/WorkflowsView';
 
 const TABS: TabDef[] = [
-  { key: 'workflows', label: 'Workflow Studio', short: 'Studio', icon: Workflow },
-  { key: 'pii', label: 'PII Firewall', short: 'PII', icon: Fingerprint },
-  { key: 'mcp', label: 'MCP & RBAC', short: 'RBAC', icon: KeyRound },
-  { key: 'ledger', label: 'Trace & Ledger', short: 'Ledger', icon: ScrollText },
-  { key: 'architecture', label: 'Architecture', short: 'System', icon: Network },
+  { key: 'workflows', label: 'Safe Workflow Desk', short: 'Desk', icon: Workflow },
+  { key: 'pii', label: 'Privacy Filter', short: 'Privacy', icon: Fingerprint },
+  { key: 'mcp', label: 'Tool Permissions', short: 'Tools', icon: KeyRound },
+  { key: 'ledger', label: 'Approval Log', short: 'Log', icon: ScrollText },
+  { key: 'architecture', label: 'How It Works', short: 'How', icon: Network },
 ];
 
 function initialTheme(): 'light' | 'dark' {
@@ -157,7 +158,7 @@ export function App() {
               <dd>{m ? pct(m.pii_redaction_recall, 0) : '100%'}</dd>
             </div>
             <div className="ribbon-item" data-testid="kpi-rbac">
-              <dt>Unauthorized RBAC</dt>
+              <dt title="Unauthorized RBAC rate">Blocked tool attempts</dt>
               <dd>{m ? pct(m.unauthorized_rbac_rate) : '0.00%'}</dd>
             </div>
             <div className="ribbon-item" data-testid="kpi-writes">
@@ -172,13 +173,15 @@ export function App() {
         </div>
       </div>
 
-      <main id="main" className="flex-1 mx-auto w-full max-w-[1440px] px-3 sm:px-6 pt-4 sm:pt-5 pb-10 min-w-0" data-testid="app-main" data-profile={profileId}>
+      <main id="main" className="flex-1 mx-auto w-full max-w-[1440px] px-3 sm:px-6 pt-4 sm:pt-5 pb-10 min-w-0" data-testid="app-main" data-profile={profileId} data-engine={mode ?? 'detecting'}>
         <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
           <h1 className="text-[19px] sm:text-[20px] font-semibold leading-tight" data-testid="profile-name">
             {profile.name}
           </h1>
           <p className="text-[13.5px] text-ink-2 min-w-0">{profile.tagline}</p>
         </div>
+
+        <AtAGlance profile={profile} onJump={setTab} onChanged={bump} />
 
         <Tabs.Panel value="workflows" data-testid="panel-workflows">
           <WorkflowsView profile={profile} data={data} selectedRunId={selectedRunId} onSelectRun={setSelectedRunId} onChanged={bump} notify={notify} />
@@ -197,21 +200,6 @@ export function App() {
         </Tabs.Panel>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto max-w-[1440px] px-3 sm:px-6 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12.5px] text-ink-2">
-          {mode === 'static' ? (
-            <span className="pill pill-accent" data-testid="engine-mode" data-mode="static" title="No backend detected; every endpoint runs deterministically in this browser.">
-              <GitBranch size={12} aria-hidden /> Static preview, in browser engine
-            </span>
-          ) : (
-            <span className="pill pill-neutral" data-testid="engine-mode" data-mode={mode ?? 'detecting'}>
-              {mode === 'live' ? 'Live API · FastAPI' : 'Connecting…'}
-            </span>
-          )}
-          <span className="num">Seed {health?.seed ?? 20261207}</span>
-          <span className="sm:ml-auto">Synthetic data only · RFC 2606 domains · zero API keys</span>
-        </div>
-      </footer>
 
       <EvalDrawer open={evalOpen} onOpenChange={setEvalOpen} evals={evals} />
       <GuidedTour open={tourOpen} onOpenChange={setTourOpen} onJump={setTab} />

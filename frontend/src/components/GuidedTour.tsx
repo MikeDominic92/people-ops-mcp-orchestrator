@@ -5,10 +5,10 @@ import { useEffect, useState } from 'react';
 export type TabKey = 'workflows' | 'pii' | 'mcp' | 'ledger' | 'architecture';
 
 const STEPS: { from: number; to: number; title: string; tab: TabKey; tabLabel: string; body: string }[] = [
-  { from: 0, to: 20, title: 'State the AI-vs-human boundary', tab: 'workflows', tabLabel: 'Workflow Studio', body: 'Load the Deepgram People preset. The AI Scope card lists what automation may draft; the Human Judgment card lists what only a person decides: compensation, accommodations, writes, and sign-off.' },
-  { from: 20, to: 45, title: 'Strip PII before any prompt', tab: 'pii', tabLabel: 'PII Firewall', body: 'Paste the synthetic onboarding note. The firewall tokenizes the fake SSN, salary, medical detail, address, and .invalid email live, then re-scans to prove 0 leaks remain and hashes the safe prompt.' },
-  { from: 45, to: 70, title: 'Deny by RBAC, then approve into the ledger', tab: 'mcp', tabLabel: 'MCP & RBAC', body: 'Switch to hiring_manager and invoke hris_read_onboarding_status: a deterministic 403 with a receipt hash. Switch back to People Ops, run the onboarding workflow, and approve it at the human gate.' },
-  { from: 70, to: 90, title: 'Show the architecture and the proof', tab: 'architecture', tabLabel: 'Architecture', body: 'Walk the six control-plane stages, click a node to show its contract, and close on 50/50 security evals: 1.00 PII recall, 0.00 unauthorized writes, 1.00 hash-chain validity.' },
+  { from: 0, to: 20, title: 'State the AI-vs-human boundary', tab: 'workflows', tabLabel: 'Safe Workflow Desk', body: 'Load the Deepgram People preset. The AI Scope card lists what automation may draft; the Human Judgment card lists what only a person decides: compensation, accommodations, writes, and sign-off.' },
+  { from: 20, to: 45, title: 'Strip PII before any prompt', tab: 'pii', tabLabel: 'Privacy Filter', body: 'Paste the synthetic onboarding note. The firewall tokenizes the fake SSN, salary, medical detail, address, and .invalid email live, then re-scans to prove 0 leaks remain and hashes the safe prompt.' },
+  { from: 45, to: 70, title: 'Deny by RBAC, then approve into the ledger', tab: 'mcp', tabLabel: 'Tool Permissions', body: 'Switch to hiring_manager and invoke hris_read_onboarding_status: a deterministic 403 with a receipt hash. Switch back to People Ops, run the onboarding workflow, and approve it at the human gate.' },
+  { from: 70, to: 90, title: 'Show the architecture and the proof', tab: 'architecture', tabLabel: 'How It Works', body: 'Walk the six control-plane stages, click a node to show its contract, and close on 50/50 security evals: 1.00 PII recall, 0.00 unauthorized writes, 1.00 hash-chain validity.' },
 ];
 
 export function GuidedTour({ open, onOpenChange, onJump }: { open: boolean; onOpenChange: (o: boolean) => void; onJump: (t: TabKey) => void }) {

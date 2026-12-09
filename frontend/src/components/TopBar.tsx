@@ -118,7 +118,9 @@ export function TopBar(p: Props) {
                       <dt className="text-ink-2">Seed</dt>
                       <dd className="num mono text-right">{p.health?.seed ?? 20261207}</dd>
                       <dt className="text-ink-2">Engine</dt>
-                      <dd className="text-right">{engine}</dd>
+                      <dd className="text-right" data-testid="engine-mode" data-mode={p.mode ?? 'detecting'}>{engine}</dd>
+                      <dt className="text-ink-2">Data</dt>
+                      <dd className="text-right">Synthetic only, zero API keys</dd>
                       <dt className="text-ink-2">LLM mode</dt>
                       <dd className="mono text-right">{p.health?.llm_mode ?? 'mock'}</dd>
                       <dt className="text-ink-2">Receipts</dt>
