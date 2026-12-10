@@ -119,7 +119,10 @@ test('open popover and dialogs pass axe and keep glass on chrome only', async ({
     await page.getByTestId('utility-trigger').click();
     const pop = page.getByTestId('utility-panel');
     await expect(pop).toBeVisible();
-    expect(await pop.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur(16px)');
+    expect(await pop.evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur(20px)');
+    expect(await page.getByTestId('utility-trigger').getAttribute('data-glass-morphing')).toBe('true');
+    expect(await page.getByTestId('turn-strip').evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
+    await expect(pop.locator('[data-hub-link="true"]')).toBeVisible();
     let axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag22aa']).analyze();
     expect(axe.violations.map((v) => v.id)).toEqual([]);
     await page.getByTestId('open-walkthrough').click();
@@ -182,7 +185,8 @@ test('anti-slop DOM, glass boundary, focus ring, and motion law', async ({ page 
     });
     expect(glassy).toEqual([]);
   }
-  expect(await page.getByTestId('turn-strip').evaluate((el) => getComputedStyle(el).backdropFilter)).toContain('blur(16px)');
+  // Top Turn Bar is opaque matte (zero glass-on-glass); only the floating popover carries backdrop-filter.
+  expect(await page.getByTestId('turn-strip').evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
   expect(await page.locator('h1, h2, h3').evaluateAll((els) => els.filter((e) => /^\s*\d+\s*[\u2014-]/.test(e.textContent ?? '')).length)).toBe(0);
   // Instant view switching: the view swaps without any running animation.
   await go(page, 'pii');
@@ -203,7 +207,12 @@ test('anti-slop DOM, glass boundary, focus ring, and motion law', async ({ page 
   const reduced = await page.getByTestId('nav-mcp').evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(reduced.split(',')[0].trim()).toBe('0s');
   await page.emulateMedia({ reducedMotion: 'no-preference', contrast: 'more' });
-  expect(await page.getByTestId('turn-strip').evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
+  await page.getByTestId('utility-trigger').click();
+  await expect(page.getByTestId('utility-panel')).toBeVisible();
+  expect(await page.getByTestId('utility-panel').evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('utility-panel')).toBeHidden();
+  await expect(page.getByTestId('utility-trigger')).toBeFocused();
 });
 
 test('captures the 3-zone spine screenshots and checks the architecture PNGs', async ({ page }) => {

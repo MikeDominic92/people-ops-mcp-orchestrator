@@ -343,7 +343,7 @@ function DecisionForm({ run, notify }: { run: WorkflowRun; notify: (m: string) =
           <label htmlFor="reviewer-notes" className="field-label">
             Reviewer notes <span className="field-hint">(scanned before storage)</span>
           </label>
-          <textarea id="reviewer-notes" className="textarea" rows={2} value={notes} onInput={(e) => setNotes(e.currentTarget.value)} onChange={() => undefined} spellCheck={false} autoComplete="off" data-testid="reviewer-notes" />
+          <textarea id="reviewer-notes" className="textarea" rows={2} placeholder="Notes..." value={notes} onInput={(e) => setNotes(e.currentTarget.value)} onChange={() => undefined} spellCheck={false} autoComplete="off" data-testid="reviewer-notes" />
         </div>
         <button type="submit" className="btn btn-primary decision-submit" disabled={busy} data-testid="decision-submit">
           <SealIcon aria-hidden="true" />
