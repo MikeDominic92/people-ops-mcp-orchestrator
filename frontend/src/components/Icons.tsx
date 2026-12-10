@@ -94,3 +94,126 @@ export function LabStateIcon(p: P) {
     </svg>
   );
 }
+
+export function CheckIcon(p: P) {
+  return (
+    <svg {...base({ width: 14, height: 14, strokeWidth: 2.4, ...p })}>
+      <path d="M5 12.5l4.2 4.2L19 7" />
+    </svg>
+  );
+}
+
+export function ShieldIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 1.9, ...p })}>
+      <path d="M12 3.2l7 2.8v5.6c0 4.4-3 7.9-7 9.2-4-1.3-7-4.8-7-9.2V6z" />
+      <path d="M8.8 12.2l2.2 2.2 4.2-4.4" />
+    </svg>
+  );
+}
+
+export function LockIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 1.9, ...p })}>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.2" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </svg>
+  );
+}
+
+export function TokenIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 1.9, ...p })}>
+      <rect x="3.5" y="6" width="17" height="12" rx="3" />
+      <path d="M7.5 10.2h2.2M7.5 13.8h5M14.5 10.2h2" />
+    </svg>
+  );
+}
+
+export function PersonIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 1.9, ...p })}>
+      <circle cx="12" cy="8.5" r="3.6" />
+      <path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6" />
+    </svg>
+  );
+}
+
+export function NoteIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 1.9, ...p })}>
+      <path d="M6 3.5h8.5L19 8v12.5H6z" />
+      <path d="M14 3.5V8.5h5M9 12.5h6.5M9 16h4.5" />
+    </svg>
+  );
+}
+
+export function ClockIcon(p: P) {
+  return (
+    <svg {...base({ width: 14, height: 14, strokeWidth: 2.2, ...p })}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
+export function BlockIcon(p: P) {
+  return (
+    <svg {...base({ width: 14, height: 14, strokeWidth: 2.4, ...p })}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M6.6 6.6l10.8 10.8" />
+    </svg>
+  );
+}
+
+export function ReturnIcon(p: P) {
+  return (
+    <svg {...base({ width: 18, height: 18, strokeWidth: 1.9, ...p })}>
+      <path d="M9 14.5L4.5 10 9 5.5" />
+      <path d="M4.5 10H14a5.5 5.5 0 0 1 0 11h-3" />
+    </svg>
+  );
+}
+
+export function SealIcon(p: P) {
+  return (
+    <svg {...base({ width: 18, height: 18, strokeWidth: 1.9, ...p })}>
+      <circle cx="12" cy="10" r="6.2" />
+      <path d="M9.4 10.1l1.8 1.8 3.5-3.6M8.6 15.4L7.5 21l4.5-2.2 4.5 2.2-1.1-5.6" />
+    </svg>
+  );
+}
+
+export function EscalateIcon(p: P) {
+  return (
+    <svg {...base({ width: 18, height: 18, strokeWidth: 1.9, ...p })}>
+      <path d="M12 3.5l9 16H3z" />
+      <path d="M12 9.5v4.5M12 17v.2" />
+    </svg>
+  );
+}
+
+export function SparkIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 1.9, ...p })}>
+      <path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.6 2.6M15.4 15.4L18 18M6 18l2.6-2.6M15.4 8.6L18 6" />
+    </svg>
+  );
+}
+
+export function ChevronIcon(p: P) {
+  return (
+    <svg {...base({ width: 16, height: 16, strokeWidth: 2, ...p })}>
+      <path d="M7 10l5 5 5-5" />
+    </svg>
+  );
+}
+
+export function LinkIcon(p: P) {
+  return (
+    <svg {...base({ width: 14, height: 14, strokeWidth: 2.2, ...p })}>
+      <path d="M12 4v16" />
+      <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

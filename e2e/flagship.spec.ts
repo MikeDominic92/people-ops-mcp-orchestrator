@@ -424,3 +424,31 @@ test('live mutation fuzz: PII input, custom regex input, and workflow prompt sta
   await go(page, 'ledger');
   await expect(page.getByTestId('chain-count')).toHaveText(String(65 + runs));
 });
+
+test('people desk chrome: live lane pills, 3-stage pipeline, 50/50 redaction diff, decision bar above the fold', async ({ page }) => {
+  await boot(page);
+  // Lane pills mirror the plain-English status sentence and open the first case in that lane.
+  for (const [lane, n] of [['you', 3], ['peer', 1], ['finance', 2], ['blocked', 1]] as const) {
+    await expect(page.getByTestId(`lane-${lane}`)).toHaveAttribute('data-count', String(n));
+  }
+  await expect(page.getByTestId('badge-workflows')).toHaveText('3');
+  await page.getByTestId('lane-blocked').click();
+  await expect(page.getByTestId('run-detail')).toHaveAttribute('data-status', 'blocked_policy');
+  await expect(page.getByTestId('pipeline-bar').locator('li').nth(1)).toHaveAttribute('data-state', 'blocked');
+  await page.getByTestId('lane-you').click();
+  await expect(page.getByTestId('run-detail')).toHaveAttribute('data-status', 'pending_human_approval');
+  const stages = await page.getByTestId('pipeline-bar').locator('li').evaluateAll((els) => els.map((e) => e.getAttribute('data-state')));
+  expect(stages).toEqual(['done', 'done', 'active']);
+  await expect(page.getByTestId('pipeline-bar')).toContainText('0.00% leak');
+  // Raw and sanitized panes sit side by side at 1440px, with chips on the raw note and token badges on the prompt.
+  const [raw, clean] = await Promise.all([page.getByTestId('run-raw').boundingBox(), page.getByTestId('run-sanitized').boundingBox()]);
+  expect(Math.abs(raw!.y - clean!.y)).toBeLessThan(40);
+  expect(clean!.x).toBeGreaterThan(raw!.x + raw!.width);
+  expect(await page.getByTestId('run-raw').locator('mark.pii-chip').count()).toBeGreaterThan(0);
+  expect(await page.getByTestId('run-sanitized').locator('.vault-token').count()).toBeGreaterThan(0);
+  await expect(page.getByTestId('run-leaks')).toHaveText('0 leaks after re-scan');
+  // A reviewer can act without scrolling.
+  const submit = await page.getByTestId('decision-submit').boundingBox();
+  expect(submit!.y + submit!.height).toBeLessThanOrEqual(900);
+  await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Seal SHA-256 Receipt');
+});

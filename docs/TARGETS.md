@@ -10,6 +10,6 @@ Each preset is a declarative JSON file in `profiles/` and loads with `?profile=<
 | Revenue Operations Automation | `motus-revops-automation` | Signed webhook idempotency, dead-letter replay plans, human-approved sandbox write-back |
 | AI Operations Observability | `honeycomb-ai-ops-handoffs` | OpenTelemetry spans per step, Wilson 95% release gate, Sales-to-CS handoff completeness |
 
-Every preset seeds the same shape so the Turn Strip reads the same way on first paint: 3 waiting on you, 1 waiting on the requester, 2 waiting on Finance, 1 blocked, 2 done.
+Every preset seeds the same shape so the Top Turn Bar reads the same way on first paint: 3 waiting on you, 1 waiting on the requester, 2 waiting on Finance, 1 blocked, 2 done.
 
 Required keys (enforced by `backend/app/profiles.py` and `backend/tests/test_guardflow.py`): `id`, `name`, `company_target`, `domain_archetype`, `tagline`, `default_role`, `primary_workflow_type`, `accent_label`, `sample_pii_input`, `sample_workflow_title`, `sample_workflow_prompt`, `ai_scope`, `human_boundary`, `recommended_mcp_tools`, `no_ai_rule_applicable`, `kpi_highlights`, `proof_anchor`, `sample_webhook_idempotency_key`, `no_ai_sample_prompt`.

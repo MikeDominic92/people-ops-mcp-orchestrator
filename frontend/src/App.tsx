@@ -6,9 +6,11 @@ import { TurnQueue } from './components/TurnQueue';
 import { TurnStrip } from './components/TurnStrip';
 import { Walkthrough } from './components/Walkthrough';
 import { DEFAULT_PROFILE, GOLDEN_PATH_TEXT, PROFILES } from './engine/seedData';
-import { statusLine } from './engine/selectors';
+import { queueOrder, statusLine, turnCounts, turnOf } from './engine/selectors';
+import { sodViolations } from './engine/rbac';
 import { engine } from './engine/store';
-import type { ViewKey } from './engine/types';
+import type { Turn, ViewKey } from './engine/types';
+import type { RailBadge } from './components/IconRail';
 import { ArchitectureView } from './views/ArchitectureView';
 import { LedgerView } from './views/LedgerView';
 import { McpView } from './views/McpView';
@@ -48,6 +50,18 @@ export function App() {
   const profile = useMemo(() => PROFILES.find((p) => p.id === profileId) ?? PROFILES[0], [profileId]);
   const runs = useMemo(() => snap.workflows.filter((w) => w.profile_id === profile.id), [snap.workflows, profile.id]);
   const status = useMemo(() => statusLine(runs), [runs]);
+  const counts = useMemo(() => turnCounts(runs), [runs]);
+  const conflicts = useMemo(() => sodViolations(snap.overrides).length, [snap.overrides]);
+  const detectorsOn = Object.values(snap.prefs.policy).filter(Boolean).length;
+  const badges = useMemo<Partial<Record<ViewKey, RailBadge>>>(() => {
+    const b: Partial<Record<ViewKey, RailBadge>> = {
+      workflows: { value: String(counts.you), tone: counts.you ? 'you' : 'quiet', desc: `${counts.you} waiting on you` },
+      pii: { value: String(detectorsOn), tone: 'quiet', desc: `${detectorsOn} of 9 detectors on in the lab` },
+      ledger: { value: String(snap.receipts.length), tone: 'quiet', desc: `${snap.receipts.length} receipts in the chain` },
+    };
+    if (conflicts) b.mcp = { value: String(conflicts), tone: 'blocked', desc: `${conflicts} separation-of-duties ${conflicts === 1 ? 'conflict' : 'conflicts'}` };
+    return b;
+  }, [counts.you, detectorsOn, snap.receipts.length, conflicts]);
 
   useEffect(() => {
     const fromUrl = profileFromUrl();
@@ -86,6 +100,11 @@ export function App() {
     setSelectedRunId('');
   }, []);
 
+  const openLane = useCallback((turn: Turn) => {
+    const first = queueOrder(runs).find((r) => turnOf(r.status) === turn);
+    if (first) openRun(first.id);
+  }, [runs, openRun]);
+
   const runGolden = useCallback(async () => {
     setGolden(true);
     try {
@@ -106,6 +125,8 @@ export function App() {
       <a href="#workspace" className="skip-link">Skip to workspace</a>
       <TurnStrip
         status={ready ? status : 'Starting the local engine'}
+        counts={counts}
+        onLane={openLane}
         profileId={profile.id}
         onProfile={switchProfile}
         theme={snap.prefs.theme}
@@ -116,7 +137,7 @@ export function App() {
         onWalkthrough={() => setTourOpen(true)}
         notify={notify}
       />
-      <IconRail view={view} onView={go} />
+      <IconRail view={view} onView={go} badges={ready ? badges : {}} engineNote={snap.persistence === 'memory' ? 'In-memory engine · seed 20261207' : 'Local engine · IndexedDB · seed 20261207'} />
       <main id="workspace" className="spine" tabIndex={-1} aria-busy={!ready}>
         {snap.status === 'error' && (
           <p role="alert" className="banner banner-block">{snap.error}</p>

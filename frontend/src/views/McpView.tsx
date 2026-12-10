@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { BASELINE, cellKey, conflictedCells, effective, nextOverride, ROLES, SOD_RULES, sodViolations, TOOLS, type Overrides } from '../engine/rbac';
 import { engine, type Snapshot } from '../engine/store';
+import { ChevronIcon } from '../components/Icons';
 import type { CellOverride, Invocation, Role, ToolName } from '../engine/types';
 
 const MODE_LABEL: Record<string, string> = { read_only: 'read only', propose_only: 'propose only', sensitive_read: 'sensitive read', write: 'write' };
@@ -15,13 +16,28 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
   const violations = useMemo(() => sodViolations(snap.overrides), [snap.overrides]);
   const conflicts = useMemo(() => conflictedCells(violations), [violations]);
   return (
-    <section aria-labelledby="mcp-title" className="view" data-testid="view-mcp">
-      <h1 id="mcp-title">RBAC Permission Grid</h1>
-      <p className="lead">
-        Decide which role may call which MCP tool. Untouched cells inherit the baseline and show as mixed. Arrow keys move between cells; Space or
-        Enter cycles inherited, granted, revoked. Every change is written to the receipt chain.
-      </p>
-      <RbacGrid overrides={snap.overrides} conflicts={conflicts} />
+    <section aria-labelledby="mcp-title" className="view view-mcp" data-testid="view-mcp">
+      <header className="view-head">
+        <div>
+          <p className="eyebrow">Read-first MCP tools · SoD-01 to SoD-03 · write boundary</p>
+          <h1 id="mcp-title">MCP RBAC Matrix</h1>
+          <p className="lead">
+            Decide which role may call which MCP tool. Untouched cells inherit the baseline and show as mixed. Arrow keys move between cells; Space or
+            Enter cycles inherited, granted, revoked. Every change is written to the receipt chain.
+          </p>
+        </div>
+      </header>
+      <section className="card" aria-labelledby="matrix-title">
+        <div className="card-head card-head-row">
+          <h2 id="matrix-title" className="card-title">Role × tool permissions</h2>
+          <ul className="perm-legend" aria-label="Legend">
+            <li><span className="perm-key perm-read" aria-hidden="true" />Read or propose</li>
+            <li><span className="perm-key perm-gate" aria-hidden="true" />Human gate (write)</li>
+            <li><span className="perm-key perm-deny" aria-hidden="true" />Denied</li>
+          </ul>
+        </div>
+        <RbacGrid overrides={snap.overrides} conflicts={conflicts} />
+      </section>
       <div role="alert" className={violations.length ? 'sod-alert sod-alert-on' : 'sod-alert'} data-testid="sod-alert">
         {violations.length > 0 && (
           <>
@@ -34,7 +50,7 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
           </>
         )}
       </div>
-      <details className="details">
+      <details className="details details-card">
         <summary>Separation-of-duties rules</summary>
         <ul className="plain">
           {SOD_RULES.map((r) => (
@@ -59,9 +75,14 @@ function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, o
   }, [override]);
   const label = stateLabel(override, inherited);
   const roleLabel = ROLES.find((r) => r.id === role)!.label;
+  const allowed = override === 'grant' ? true : override === 'revoke' ? false : inherited;
+  const mode = TOOLS.find((t) => t.name === tool)!.mode;
+  const perm = !allowed ? 'deny' : mode === 'write' ? 'gate' : 'read';
+  const permText = perm === 'deny' ? 'Denied' : perm === 'gate' ? 'Human gate' : mode === 'propose_only' ? 'Propose' : 'Read';
+  const origin = override === 'grant' ? 'Granted' : override === 'revoke' ? 'Revoked' : 'Inherited';
   return (
     <td role="gridcell" className={invalid ? 'cell cell-invalid' : 'cell'} aria-invalid={invalid ? true : undefined} data-cell={cellKey(role, tool)}>
-      <label className="cell-inner">
+      <label className={`cell-inner perm perm-${perm}`} data-perm={perm}>
         <input
           ref={(el) => {
             ref.current = el;
@@ -82,7 +103,10 @@ function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, o
           data-state={override ?? 'inherit'}
           data-effective={effective({ [cellKey(role, tool)]: override } as Overrides, role, tool) ? 'allow' : 'deny'}
         />
-        <span className="cell-state" aria-hidden="true">{label}</span>
+        <span className="perm-text" aria-hidden="true">
+          <span className="perm-main">{invalid ? 'SoD conflict' : permText}</span>
+          <span className="perm-sub">{origin}</span>
+        </span>
       </label>
     </td>
   );
@@ -190,26 +214,32 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
   };
 
   return (
-    <section className="subsection" aria-labelledby="runner-title" data-testid="mcp-runner">
-      <h2 id="runner-title">Test Tool Call as Role</h2>
-      <p className="muted">The runner reads the live grid above, then applies the write boundary, an 8-calls-per-minute rate limit, and the prompt-injection gate.</p>
+    <section className="card" aria-labelledby="runner-title" data-testid="mcp-runner">
+      <h2 id="runner-title" className="card-title">Test Tool Call as Role</h2>
+      <p className="muted small">The runner reads the live grid above, then applies the write boundary, an 8-calls-per-minute rate limit, and the prompt-injection gate.</p>
       <form onSubmit={run} className="runner-form">
         <div className="runner-row">
           <div>
             <label htmlFor="mcp-role" className="field-label">Actor role</label>
+            <div className="select-wrap">
             <select id="mcp-role" className="select" value={role} onChange={(e) => setRole(e.target.value as Role)} data-testid="mcp-role">
               {ROLES.map((r) => (
                 <option key={r.id} value={r.id}>{r.label}</option>
               ))}
             </select>
+            <ChevronIcon className="select-chevron" />
+            </div>
           </div>
           <div>
             <label htmlFor="mcp-tool" className="field-label">MCP tool</label>
+            <div className="select-wrap">
             <select id="mcp-tool" className="select" value={tool} onChange={(e) => setTool(e.target.value as ToolName)} data-testid="mcp-tool">
               {TOOLS.map((t) => (
                 <option key={t.name} value={t.name}>{t.name}</option>
               ))}
             </select>
+            <ChevronIcon className="select-chevron" />
+            </div>
           </div>
         </div>
         <label htmlFor="mcp-args" className="field-label">Arguments (JSON or text)</label>

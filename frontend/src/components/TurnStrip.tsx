@@ -1,10 +1,22 @@
 import { useLayoutEffect, useRef } from 'react';
 import { PROFILES } from '../engine/seedData';
-import { Mark, MoonIcon, SunIcon } from './Icons';
+import type { Turn } from '../engine/types';
+import { ChevronIcon, Mark, MoonIcon, ShieldIcon, SunIcon } from './Icons';
 import { UtilityPopover } from './UtilityPopover';
+
+export type LaneCounts = Record<Turn, number>;
+
+const LANES: { turn: Exclude<Turn, 'done'>; label: string; tone: string; hint: string }[] = [
+  { turn: 'you', label: 'Your turn', tone: 'you', hint: 'waiting on your decision' },
+  { turn: 'peer', label: 'Requester', tone: 'peer', hint: 'waiting on the requester' },
+  { turn: 'finance', label: 'Finance', tone: 'finance', hint: 'waiting on Finance countersign' },
+  { turn: 'blocked', label: 'Shielded', tone: 'blocked', hint: 'blocked by policy before any model call' },
+];
 
 interface Props {
   status: string;
+  counts: LaneCounts;
+  onLane: (turn: Turn) => void;
   profileId: string;
   onProfile: (id: string) => void;
   theme: 'light' | 'dark';
@@ -30,22 +42,52 @@ export function TurnStrip(p: Props) {
       <div className="strip-brand">
         <Mark />
         <span className="strip-name">GuardFlow</span>
+        <span className="strip-tag" aria-hidden="true">People Desk</span>
       </div>
-      <p className="strip-status" data-testid="turn-status" aria-live="polite">
+      <p className="sr-only" data-testid="turn-status" aria-live="polite">
         {p.status}
       </p>
+      <div className="lanes" role="group" aria-label="Live queue status" data-testid="lane-pills">
+        {LANES.map((l) => {
+          const n = p.counts[l.turn];
+          return (
+            <button
+              key={l.turn}
+              type="button"
+              className={`lane lane-${l.tone}`}
+              onClick={() => p.onLane(l.turn)}
+              disabled={n === 0}
+              title={`${n} ${l.hint}`}
+              data-testid={`lane-${l.turn}`}
+              data-count={n}
+            >
+              {l.turn === 'blocked' ? <ShieldIcon className="lane-icon" /> : <span className="lane-dot" aria-hidden="true" />}
+              <span className="lane-n num">{n}</span>
+              <span className="lane-label">{l.label}</span>
+            </button>
+          );
+        })}
+      </div>
       <button type="button" className="btn btn-primary strip-cta" onClick={p.onGolden} disabled={p.goldenBusy} data-testid="golden-cta">
-        Test Live SSN &amp; Salary Shield
+        <ShieldIcon aria-hidden="true" />
+        <span>Test Live SSN &amp; Salary Shield</span>
       </button>
       <div className="strip-controls">
-        <label className="sr-only" htmlFor="profile-select">Scenario preset</label>
-        <select id="profile-select" className="select" value={p.profileId} onChange={(e) => p.onProfile(e.target.value)} data-testid="profile-select">
-          {PROFILES.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.company_target || x.domain_archetype || x.name}
-            </option>
-          ))}
-        </select>
+        <div className="select-field">
+          <label className="select-eyebrow" htmlFor="profile-select">
+            Scenario
+          </label>
+          <div className="select-wrap">
+            <select id="profile-select" className="select" value={p.profileId} onChange={(e) => p.onProfile(e.target.value)} data-testid="profile-select">
+              {PROFILES.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.company_target || x.domain_archetype || x.name}
+                </option>
+              ))}
+            </select>
+            <ChevronIcon className="select-chevron" />
+          </div>
+        </div>
         <button
           type="button"
           className="btn btn-icon"

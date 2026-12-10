@@ -1,64 +1,101 @@
-/* GuardFlow tokens: Calm Nordic Clinical People Desk. Mirrors tokens.json.
-   Every text/background pair below is >= 4.5:1 (WCAG 2.2 AA). */
+/* GuardFlow tokens: Modern People AI Operations Desk. Mirrors /tokens.json (W3C DTCG 2025.10).
+   Every text/background pair listed in tokens.json is >= 4.5:1 (WCAG 2.2 AA). */
 :root {
   --font-heading: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-body: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   --font-mono: 'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace;
 
-  --radius: 6px;
-  --strip-h: 64px;
-  --rail-w: 56px;
-  --queue-w: 280px;
-  --ease: cubic-bezier(0.23, 1, 0.32, 1);
-  --dur: 150ms;
+  --r-card: 12px;
+  --r-control: 8px;
+  --r-chip: 6px;
+  --r-pill: 999px;
+  --radius: var(--r-control);
 
-  /* Light (default): Nordic Snow & Frost */
-  --bg: #f4f7f9;
-  --frost: #e6eef2;
+  --strip-h: 60px;
+  --topbar-h: 60px;
+  --rail-w: 216px;
+  --queue-w: 304px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 150ms;
+  --dur-base: 200ms;
+
+  /* Light (default): Soft Cool Cloud */
+  --canvas: #f3f6f9;
+  --bg: var(--canvas);
   --surface: #ffffff;
-  --ink: #1f2d33;
-  --muted: #4d616a;
-  --glacier: #cbd9e1;
-  --accent: #1f5e78;
+  --sunken: #eef3f7;
+  --raised: #ffffff;
+  --ink: #14232e;
+  --muted: #4a5d6b;
+  --line: #dde5ed;
+  --line-strong: #c9d5e0;
+  --accent: #0f6674;
+  --accent-hover: #0c5560;
   --on-accent: #ffffff;
-  --rim: inset 0 1px 0 oklch(1 0 0 / 0.7);
-  --glass-tint: color-mix(in oklch, var(--surface) 82%, transparent);
+  --accent-soft: #e2f1f2;
+  --accent-ink: #0b4f59;
 
   --you-bg: #fef3c7;
-  --you-ink: #78350f;
+  --you-ink: #92400e;
+  --you-line: #b45309;
   --peer-bg: #eef2f6;
   --peer-ink: #334155;
-  --done-bg: #dcfce7;
-  --done-ink: #14532d;
-  --withheld-bg: #ffedd5;
-  --withheld-ink: #7c2d12;
-  --block-bg: #fee2e2;
-  --block-ink: #991b1b;
-  --block-line: #991b1b;
+  --peer-line: #64748b;
+  --block-bg: #ffe4e6;
+  --block-ink: #9f1239;
+  --block-line: #be123c;
+  --med-bg: #fce7f3;
+  --med-ink: #9d174d;
+  --med-line: #db2777;
+  --done-bg: #ecfdf5;
+  --done-ink: #065f46;
+  --done-line: #047857;
+
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -2px rgba(15, 40, 60, 0.06);
+  --shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 12px 32px -8px rgba(15, 40, 60, 0.14);
+  --shadow-press: 0 1px 1px rgba(16, 24, 40, 0.06);
+  --glass-tint: color-mix(in srgb, var(--surface) 80%, transparent);
+  --scrim: rgba(11, 19, 25, 0.45);
 }
 
 :root[data-theme='dark'] {
-  /* Dark: Polar Dusk */
-  --bg: #0e161b;
-  --frost: #152028;
-  --surface: #1b2933;
-  --ink: #e3edf2;
-  --muted: #97afbc;
-  --glacier: #2b3e4a;
-  --accent: #6ec6e2;
-  --on-accent: #0e161b;
-  --rim: inset 0 1px 0 oklch(1 0 0 / 0.08);
-  --glass-tint: color-mix(in oklch, var(--surface) 76%, transparent);
+  /* Dark: Deep Fjord Night */
+  --canvas: #0b1319;
+  --surface: #111d26;
+  --sunken: #0e1820;
+  --raised: #16242f;
+  --ink: #e6eef3;
+  --muted: #9db0be;
+  --line: rgba(148, 163, 184, 0.16);
+  --line-solid: #26323d;
+  --line-strong: #33424f;
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --on-accent: #062b27;
+  --accent-soft: #0f2e2e;
+  --accent-ink: #5eead4;
 
-  --you-bg: #3a2b11;
-  --you-ink: #fde68a;
-  --peer-bg: #1e2c36;
+  --you-bg: #3a2a0e;
+  --you-ink: #fcd34d;
+  --you-line: #f59e0b;
+  --peer-bg: #1c2a36;
   --peer-ink: #cbd5e1;
-  --done-bg: #123021;
-  --done-ink: #bbf7d0;
-  --withheld-bg: #3b2112;
-  --withheld-ink: #fed7aa;
-  --block-bg: #3e181b;
-  --block-ink: #fecaca;
-  --block-line: #fecaca;
+  --peer-line: #94a3b8;
+  --block-bg: #3b1620;
+  --block-ink: #fda4af;
+  --block-line: #fb7185;
+  --med-bg: #3a1529;
+  --med-ink: #f9a8d4;
+  --med-line: #f472b6;
+  --done-bg: #0f2e25;
+  --done-ink: #6ee7b7;
+  --done-line: #34d399;
+
+  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-press: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --glass-tint: color-mix(in srgb, var(--surface) 78%, transparent);
+  --scrim: rgba(3, 8, 12, 0.6);
 }

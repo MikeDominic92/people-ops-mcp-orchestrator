@@ -1,10 +1,11 @@
 import type { WithheldClass } from '../engine/types';
+import { categoryOf, TONE } from './Redaction';
 
-/** Explicit human egress labels: every withheld class is named, never blanked or blurred. */
+/** Withheld-from-AI token cards. Every class is named in words, never blanked or blurred. */
 export function EgressList({ withheld, testId }: { withheld: WithheldClass[]; testId: string }) {
   if (!withheld.length) {
     return (
-      <p className="muted" data-testid={testId}>
+      <p className="egress-empty" data-testid={testId}>
         No sensitive values detected, so the full text may reach the AI drafting step.
       </p>
     );
@@ -12,17 +13,25 @@ export function EgressList({ withheld, testId }: { withheld: WithheldClass[]; te
   return (
     <ul className="egress" data-testid={testId}>
       {withheld.map((w) => (
-        <li key={`${w.kind}:${w.rule ?? ''}`} data-kind={w.kind}>
-          <span className={`chip ${w.kind === 'employee_id' ? 'chip-peer' : 'chip-withheld'}`}>{w.label}</span>
-          <span className="egress-meta">
-            <span className="num">{w.count}</span> {w.count === 1 ? 'value' : 'values'} as{' '}
-            {w.tokens.map((t, i) => (
-              <span key={t}>
-                {i > 0 && ', '}
-                <code className="token">{t}</code>
+        <li key={`${w.kind}:${w.rule ?? ''}`} className={`egress-card tone-${TONE[w.kind]}`} data-kind={w.kind}>
+          <div className="egress-top">
+            <span className="egress-dot" aria-hidden="true" />
+            <span className="egress-cat">{categoryOf(w)}</span>
+            <span className="egress-count num">
+              <span aria-hidden="true">×{w.count}</span>
+              <span className="sr-only">
+                {w.count} {w.count === 1 ? 'value' : 'values'}
               </span>
+            </span>
+          </div>
+          <p className="egress-label">{w.label}</p>
+          <div className="egress-tokens">
+            {w.tokens.map((t) => (
+              <code key={t} className={`token vault-token tone-${TONE[w.kind]}`}>
+                {t}
+              </code>
             ))}
-          </span>
+          </div>
         </li>
       ))}
     </ul>

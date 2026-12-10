@@ -7,7 +7,7 @@ It runs with zero login and zero paid API keys, ships deterministic zero-PII syn
 
 ## 2. Declarative Scenario Profile Engine (Zero Code Forks)
 
-A preset selector in the Turn Strip and URL query parameter (`?profile=<preset-id>`) switch presets in under 1 second:
+A preset selector in the Top Turn Bar and URL query parameter (`?profile=<preset-id>`) switch presets in under 1 second:
 
 | Preset ID | Domain Archetype | Primary Demo Workflow |
 | :--- | :--- | :--- |

@@ -39,7 +39,7 @@ export function ClaimList({ compact = false }: { compact?: boolean }) {
       {rows.map(([key, label, fmt]) => {
         const v = Number(CLAIMS[key]);
         return (
-          <div key={key} className="claims-row">
+          <div key={key} className={`claims-row${key === 'passed_cases' ? ' claims-hero' : ''}`}>
             <dt>{label}</dt>
             <dd className="num" data-claim={key} data-value={String(v)}>
               {fmt(v)}
@@ -53,12 +53,15 @@ export function ClaimList({ compact = false }: { compact?: boolean }) {
 
 export function CategoryTable() {
   return (
-    <table className="table">
+    <table className="table cat-table">
       <caption className="sr-only">Golden eval categories</caption>
       <thead>
         <tr>
           <th scope="col">Category</th>
           <th scope="col" className="num">Passed</th>
+          <th scope="col" className="cat-bar-col">
+            <span className="sr-only">Pass rate</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -67,6 +70,11 @@ export function CategoryTable() {
             <th scope="row">{CAT_LABEL[k] ?? k}</th>
             <td className="num">
               {c.passed} / {c.total}
+            </td>
+            <td className="cat-bar-col">
+              <span className="cat-bar" aria-hidden="true">
+                <span className="cat-bar-fill" style={{ width: `${(c.passed / Math.max(1, c.total)) * 100}%` }} />
+              </span>
             </td>
           </tr>
         ))}

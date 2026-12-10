@@ -22,11 +22,11 @@ The browser build is real software, not a recording: a module Web Worker runs th
 
 Serve the static build (`cd frontend && npm ci && npm run build && npx vite preview`) and open `http://127.0.0.1:4173`.
 
-1. **Open the app.** The workspace is already seeded. The Turn Strip reads `3 waiting on you · 1 waiting on requester · 2 waiting on Finance · 1 blocked (SSN & salary withheld from AI)`.
+1. **Open the app.** The workspace is already seeded. The Top Turn Bar shows live lane pills (`3 Your turn`, `1 Requester`, `2 Finance`, `1 Shielded`); screen readers hear `3 waiting on you · 1 waiting on requester · 2 waiting on Finance · 1 blocked (SSN & salary withheld from AI)`.
 2. **Click `Test Live SSN & Salary Shield`.** A new run lands in the Workflow Desk with focus on it: the raw note on top, the sanitized prompt below, and plain labels such as `Social Security number withheld from AI`. The three AI buttons in the EU AI Act Art. 14 panel are disabled on purpose.
 3. **Type a fake SSN.** In PII Firewall Lab, type `123-45-6789`. About 150 ms after you stop, it becomes `SSN_SF67TZMVZW6Y`, the same token every time for this workspace. Type `000-12-3456` and nothing happens: it is not a valid SSN.
-4. **Toggle one RBAC cell.** In RBAC Permission Grid, click People Ops × `update_comp_band`. The cell gets a crimson outline, an alert names `SOD-01` and `SOD-02`, and Test Tool Call as Role still answers `BLOCKED_WRITE_REQUIRES_HUMAN`.
-5. **Run `Simulate Tamper Test`** in Receipt Ledger. It edits a copy of entry #2 in memory and reports `Tamper detected at seq #2`. `Verify Chain Integrity` then confirms the real chain is intact.
+4. **Toggle one RBAC cell.** In MCP RBAC Matrix, click People Ops × `update_comp_band`. The cell gets a crimson outline, an alert names `SOD-01` and `SOD-02`, and Test Tool Call as Role still answers `BLOCKED_WRITE_REQUIRES_HUMAN`.
+5. **Run `Simulate Tamper Test`** in Audit Ledger. It edits a copy of entry #2 in memory and reports `Tamper detected at seq #2`. `Verify Chain Integrity` then confirms the real chain is intact.
 6. **Press `F5`.** Your decision, grid edit, and receipts are still there. Open **Lab & State** and click **Reset Demo** to return to seed 20261207 (65 receipts).
 
 ## 3-Minute Local Verification
