@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GridIcon, LedgerIcon, MoonIcon, ShieldIcon, SunIcon } from '../components/Icons';
 import { CATEGORY } from '../components/Redaction';
-import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS, STAGE_FALLBACK_LIGHT } from '../data/mediaConstants';
+import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS, STAGE_FALLBACK_DARK, STAGE_FALLBACK_LIGHT } from '../data/mediaConstants';
 import type { ScanSpan } from '../engine/types';
 import { ElevatorPitchPlayer } from '../player/ElevatorPitchPlayer';
 import { followRoute } from '../router';
@@ -13,7 +13,7 @@ import '../styles/landing.css';
 
 const KineticMirror = lazy(() => import('./KineticMirror'));
 const plate = (theme: Prefs['theme']) => theme === 'dark' ? HERO_PLATE_DARK : HERO_PLATE_LIGHT;
-const stagePlate = (theme: Prefs['theme']) => theme === 'dark' ? HERO_PLATE_DARK : STAGE_FALLBACK_LIGHT;
+const stagePlate = (theme: Prefs['theme']) => theme === 'dark' ? STAGE_FALLBACK_DARK : STAGE_FALLBACK_LIGHT;
 
 function Arrow() {
   return (

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { HERO_PLATE_DARK, STAGE_FALLBACK_LIGHT } from '../data/mediaConstants';
+import { STAGE_FALLBACK_DARK, STAGE_FALLBACK_LIGHT } from '../data/mediaConstants';
 import { DEFAULT_POLICY, DETECTOR_LABEL, findSpans } from '../engine/pii-core';
 import type { ScanSpan } from '../engine/types';
 import type { PrivacyMirrorScene } from './PrivacyMirrorScene';
@@ -81,7 +81,7 @@ export function PrivacyMirrorStage({ theme = 'light', text, spans, className = '
       <div className="gf-mirror-art">
         <div role="img" aria-label={`Personal details are masked on this device. ${status}. ${categories.join(', ')}`}>
           <div ref={host} />
-          {!ready && <img src={theme === 'dark' ? HERO_PLATE_DARK : STAGE_FALLBACK_LIGHT} alt="" width="1920" height="1080" />}
+          {!ready && <img src={theme === 'dark' ? STAGE_FALLBACK_DARK : STAGE_FALLBACK_LIGHT} alt="" width="1920" height="1080" />}
         </div>
         {ready && (
           <button type="button" aria-label={paused ? 'Resume animation' : 'Pause animation'} onClick={() => setPaused(!paused)}>
