@@ -144,7 +144,7 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   const caption = inline.getByTestId('pitch-caption');
   const toggle = inline.getByRole('button', { name: 'Captions' });
   await expect.poll(mode).toBe('hidden');
-  await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 18; });
+  await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 6; });
   await expect(caption).toContainText('SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms');
   expect((await caption.boundingBox())!.y).toBeGreaterThanOrEqual(await video.evaluate(v => v.getBoundingClientRect().bottom));
   await toggle.click();
@@ -154,7 +154,7 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   await expect.poll(mode).toBe('hidden');
   await expect(caption).toContainText('before AI sees a word');
   const chapters = inline.getByRole('group', { name: 'Chapters' }).getByRole('button');
-  const starts = [0, 7.2, 16.8, 22.3, 24.5, 26.7];
+  const starts = [0, 3.3, 12.2, 16.3, 19.8, 25.4];
   await expect(chapters).toHaveCount(starts.length);
   // Seek back to the first chapter last, so even the 0s button must move playback.
   for (const index of [1, 2, 3, 4, 5, 0]) {
@@ -168,7 +168,7 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   await expect(transcript).toBeHidden();
   await inline.getByText('Transcript', { exact: true }).click();
   await expect(transcript).toBeVisible();
-  await expect(transcript).toContainText('GuardFlow lets HR teams use AI safely');
+  await expect(transcript).toContainText('GuardFlow keeps HR AI safe with human oversight.');
   const allCues = await video.evaluate((v: HTMLVideoElement) =>
     Array.from(v.textTracks[0].cues ?? [], cue => (cue as VTTCue).text).join(' '));
   await expect(transcript).toHaveText(allCues);
@@ -177,7 +177,7 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   await watch.click();
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('video')).toHaveJSProperty('paused', false);
-  await expect(dialog.getByTestId('pitch-caption')).toContainText('GuardFlow lets HR teams use AI safely');
+  await expect(dialog.getByTestId('pitch-caption')).toContainText('GuardFlow keeps HR AI safe with human oversight.');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('dialog video')).toHaveJSProperty('paused', true);

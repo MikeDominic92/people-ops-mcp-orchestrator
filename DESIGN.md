@@ -54,12 +54,12 @@ The inline player and the **Watch 30s pitch** dialog share the same local cut. O
 
 | Start in seconds | Chapter |
 | ---: | --- |
-| 0 | What GuardFlow Is |
-| 7.2 | HR Data Risk |
-| 16.8 | On-Device Redaction |
-| 22.3 | Tool Permissions |
-| 24.5 | Human Approval |
-| 26.7 | Live Demo |
+| 0 | Human Oversight |
+| 3.3 | Live Privacy Mirror |
+| 12.2 | Tool Permissions |
+| 16.3 | Approve & Seal |
+| 19.8 | MCP App |
+| 25.4 | 50/50 Proof & Demo |
 
 Mark the current chapter with `aria-current="time"`. Opening the dialog starts playback and pauses the inline narration. Escape closes the dialog, pauses playback and returns focus to the trigger.
 

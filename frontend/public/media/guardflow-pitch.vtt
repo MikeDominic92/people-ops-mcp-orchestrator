@@ -1,25 +1,16 @@
 WEBVTT
 
-00:00:00.250 --> 00:00:06.960
-GuardFlow lets HR teams use AI safely,
-with privacy filtering and human approval built in.
+00:00:00.250 --> 00:00:03.219
+GuardFlow keeps HR AI safe with human oversight.
 
-00:00:07.510 --> 00:00:13.563
-HR notes carry Social Security numbers,
-salaries, card numbers, and medical details.
+00:00:03.299 --> 00:00:12.179
+It strips SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms on your device before AI sees a word.
 
-00:00:13.963 --> 00:00:16.481
-Prompts can leak them or change pay.
+00:00:12.259 --> 00:00:16.235
+Tool Permissions hard-block ADA exports and direct payroll writes.
 
-00:00:17.091 --> 00:00:22.047
-GuardFlow strips SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms on your device before AI sees a word.
+00:00:16.315 --> 00:00:22.021
+Elena Vance seals approvals into SHA-256 receipts across console and MCP App.
 
-00:00:22.633 --> 00:00:26.470
-Tool permissions hold pay changes
-for human approval with audit receipts.
-
-00:00:27.005 --> 00:00:28.395
-Try the live demo in your browser.
-
-00:00:28.870 --> 00:00:29.543
-Zero login.
+00:00:22.101 --> 00:00:28.108
+On-device WebCrypto in TypeScript and Python: 50 of 50 security tests passed, zero leaks.
