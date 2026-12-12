@@ -1,16 +1,16 @@
 # GuardFlow reviewer contract.
-#   make verify      backend tests + 50-case eval gate + confidentiality scan + frontend build + Playwright
+#   make verify      backend tests + 50-case eval gate + confidentiality scan + frontend build + Playwright + MCP app
 #   make verify-pg   PostgreSQL 16 parity: compose up, seed SQLite and PG16, compare receipt-chain heads
-# Vite 8 allows one preview server per project, so stop any running `vite preview` before verify-e2e.
 PY ?= python
 PREVIEW_PORT ?= 4173
 
-.PHONY: install verify verify-backend verify-frontend verify-e2e verify-pg diagrams
+.PHONY: install verify verify-backend verify-frontend verify-e2e verify-mcp verify-pg diagrams
 
 install:
 	$(PY) -m pip install -r requirements.txt
 	cd frontend && npm ci
 	cd e2e && npm ci
+	cd mcp-app && npm ci
 
 verify-backend:
 	$(PY) -m pytest backend/tests -q
@@ -22,11 +22,23 @@ verify-frontend:
 	@test "$$(find frontend/dist -name '*.map' | wc -l)" -eq 0 || (echo "sourcemaps found in dist" && exit 1)
 
 verify-e2e: verify-frontend
-	cd frontend && (node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port $(PREVIEW_PORT) > /dev/null 2>&1 & echo $$! > ../.preview.pid)
-	sleep 2
-	cd e2e && BASE_URL=http://127.0.0.1:$(PREVIEW_PORT) npx playwright test; status=$$?; kill $$(cat ../.preview.pid); rm -f ../.preview.pid; exit $$status
+	# Use the URL Vite actually bound, even when another preview occupies the preferred port.
+	cd frontend && node --input-type=module -e "\
+		import { preview } from 'vite'; \
+		import { spawn } from 'node:child_process'; \
+		import { once } from 'node:events'; \
+		const server = await preview({ preview: { host: '127.0.0.1', port: $(PREVIEW_PORT) } }); \
+		try { \
+			const env = { ...process.env, BASE_URL: server.resolvedUrls.local[0] }; \
+			const tests = spawn('npm', ['test'], { cwd: '../e2e', env, stdio: 'inherit' }); \
+			const [status] = await once(tests, 'exit'); \
+			process.exitCode = status ?? 1; \
+		} finally { await server.close(); }"
 
-verify: verify-backend verify-e2e
+verify-mcp:
+	cd mcp-app && npm run build && npm test
+
+verify: verify-backend verify-e2e verify-mcp
 
 verify-pg:
 	docker compose up --build --wait db

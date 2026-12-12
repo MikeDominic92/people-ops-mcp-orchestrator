@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKIP_DIRS = {".git", "node_modules", "dist", ".venv", "venv", "__pycache__", ".pytest_cache", ".netlify",
              "playwright-report", "test-results", ".mypy_cache", ".ruff_cache"}
 BINARY_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tgz", ".woff", ".woff2",
-              ".ttf", ".otf", ".db", ".sqlite", ".sqlite3", ".pyc", ".mp4", ".mp3", ".wav"}
+              ".ttf", ".otf", ".db", ".sqlite", ".sqlite3", ".pyc", ".mp4", ".webm", ".mp3", ".wav"}
 MAX_BYTES = 2_000_000
 
 

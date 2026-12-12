@@ -335,6 +335,39 @@ def test_spa_index_and_api_404(client):
     assert client.get("/api/does-not-exist").status_code == 404
 
 
+@pytest.fixture()
+def frontend_dist(tmp_path, monkeypatch):
+    dist = tmp_path / "frontend" / "dist"
+    (dist / "media").mkdir(parents=True)
+    (dist / "index.html").write_text("<main>GuardFlow</main>", encoding="utf-8")
+    monkeypatch.setattr("backend.app.main.FRONTEND_DIST", dist)
+    return dist
+
+
+@pytest.mark.parametrize("filename,content_type", [
+    ("guardflow-pitch.vtt", "text/vtt; charset=utf-8"),
+    ("guardflow-pitch-30s.webm", "video/webm"),
+    ("kinetic-stage-fallback.webp", "image/webp"),
+])
+def test_spa_media_types(frontend_dist, client, filename, content_type):
+    asset = frontend_dist / "media" / filename
+    asset.write_bytes(b"WEBVTT\n\n" if asset.suffix == ".vtt" else b"media")
+    response = client.get(f"/media/{filename}")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == content_type
+    assert response.content == asset.read_bytes()
+
+
+def test_spa_traversal_stays_in_dist(frontend_dist, client, tmp_path):
+    outside = tmp_path / "etc" / "passwd"
+    outside.parent.mkdir()
+    outside.write_text("outside the SPA", encoding="utf-8")
+    # Encode the dots so the HTTP client sends ../../etc/passwd without normalizing it.
+    response = client.get("/%2e%2e/%2e%2e/etc/passwd")
+    assert response.status_code == 200
+    assert response.content == (frontend_dist / "index.html").read_bytes()
+
+
 # ------------------------------------------------------------------ checksum-validated detectors (browser parity)
 @pytest.mark.parametrize("text,token", [
     ("ssn 123-45-6789 on file", "[SSN_REDACTED]"),

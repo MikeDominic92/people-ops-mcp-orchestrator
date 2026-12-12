@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import mimetypes
 import threading
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,11 @@ from .profiles import PROFILE_ORDER, load_profiles
 from .seed import ensure_seeded, seed
 from .services import mcp_registry, pii_firewall, receipt_ledger, workflow_engine
 from .services.workflow_engine import WorkflowError
+
+# FileResponse otherwise depends on the host's MIME database.
+mimetypes.add_type("text/vtt", ".vtt")
+mimetypes.add_type("video/webm", ".webm")
+mimetypes.add_type("image/webp", ".webp")
 
 
 class RedactRequest(BaseModel):
@@ -232,7 +238,7 @@ def _mount_frontend(app: FastAPI) -> None:
         if not index.exists():
             raise HTTPException(status_code=404, detail="Frontend not built")
         candidate = (dist / full_path).resolve()
-        if candidate.is_file() and dist.resolve() in candidate.parents:
+        if dist.resolve() in candidate.parents and candidate.is_file():
             return FileResponse(candidate)
         return FileResponse(index)
 
