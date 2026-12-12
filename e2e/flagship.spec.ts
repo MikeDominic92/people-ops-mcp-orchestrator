@@ -3,6 +3,7 @@
 // zero egress, and live-input mutation fuzzing.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { boot, FOOTER, go, guard, openUtility, PROFILE_IDS, readJson, ROOT, SEED_STATUS, settled, type Guard } from './helpers';
 
@@ -164,16 +165,22 @@ test.describe('PII Firewall Lab: Live Fault Demo', () => {
     const bar = page.getByTestId('pii-fault-bar');
     await expect(bar).toHaveAccessibleName('Live Fault Demo');
     const button = bar.getByRole('button', { name, exact: true });
+    await expect(button).toBeVisible();
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
     await settled(page);
-    await expect(page.getByTestId('pii-verdict')).toContainText('0 leaks after re-scan');
+    await expect(page.getByTestId('pii-verdict')).toContainText(/\b0 leaks after re-scan/);
 
     const summary = page.getByTestId('pii-executive-summary');
     await expect(summary).toBeVisible();
     await expect(summary).toHaveAccessibleName('Executive Outcome Summary');
     await expect(summary).toContainText('Zero raw PII sent to external AI');
-    await expect(summary.getByRole('status')).toContainText('0 leaks after re-scan');
+    await expect(summary.getByRole('status')).toContainText(/\b0 leaks after re-scan/);
+
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations, `${name} axe WCAG 2.2 AA violations`).toEqual([]);
     return summary;
   }
 
@@ -230,14 +237,39 @@ test.describe('PII Firewall Lab: Live Fault Demo', () => {
     await expect(page.getByTestId('gate-route')).toHaveText('Stopped before any AI call.');
   });
 
-  test('No-AI Policy Route answers the direct-deposit question locally under R-03', async ({ page }) => {
+  test('No-AI Policy Route answers the PTO balance question locally under R-03', async ({ page }) => {
     const summary = await runFault(page, 'No-AI Policy Route (R-03)');
-    await expect(page.getByTestId('pii-input')).toHaveValue('Where do employees update direct-deposit bank routing?');
-    await expect(summary).toContainText('no_ai_deterministic_rule R-03 · Answered locally by deterministic policy R-03 at $0.00 external AI cost.');
+    await expect(page.getByTestId('pii-input')).toHaveValue(/pto\s+balance/i);
+    const route = page.getByTestId('gate-route');
+    await expect(route).toContainText('no_ai_deterministic_rule R-03');
+    await expect(route).toContainText(/pto\s+balance/i);
+    const outcome = summary.getByRole('status');
+    await expect(outcome).toContainText('no_ai_deterministic_rule R-03');
+    // The lab can display the engine's PTO lookup reason directly in the summary.
+    await expect(outcome).toContainText(/answered locally by deterministic policy R-03|PTO\s+balance.*no AI needed/i);
+    await expect(outcome).toContainText(/\$0\.00 (?:external AI|model) cost/i);
     await expect(page.getByRole('heading', { name: 'Local copy · No AI routing' })).toBeVisible();
     await expect(page.getByTestId('gate-injection')).toHaveText('Clear');
-    await expect(page.getByTestId('gate-route')).toContainText('no_ai_deterministic_rule R-03');
-    await expect(page.getByTestId('gate-route')).toContainText('select Direct deposit to update bank routing.');
+  });
+
+  test('High-Risk Custom Regex Guard redacts project codes and blocks nested quantifiers', async ({ page }) => {
+    const summary = await runFault(page, 'High-Risk Custom Regex Guard');
+    await expect(page.getByTestId('pii-input')).toHaveValue(/PRJ-\d{4}/);
+    const sanitized = page.getByTestId('pii-sanitized');
+    await expect(sanitized).toContainText(/PROJECT_CODE_[A-Z2-7]{12}\b/);
+    await expect(sanitized).not.toContainText(/PRJ-\d{4}/);
+    const outcome = summary.getByRole('status');
+    await expect(outcome).toContainText('(a+)+$');
+    await expect(outcome).toContainText(/validatePattern|nested quantifier|backtracking|ReDoS/i);
+    await expect(outcome).toContainText(/block(?:ed|s)|reject(?:ed|s)|refus(?:ed|es)/i);
+
+    // Exercise the same guard in the editor so a static demo message cannot pass on its own.
+    const pattern = page.getByTestId('rule-pattern');
+    await pattern.fill('a+');
+    await expect(page.getByTestId('rule-add')).toBeEnabled();
+    await pattern.fill('(a+)+$');
+    await expect(page.getByTestId('rule-error')).toContainText(/nested quantifier|backtracking|ReDoS/i);
+    await expect(page.getByTestId('rule-add')).toBeDisabled();
   });
 });
 
