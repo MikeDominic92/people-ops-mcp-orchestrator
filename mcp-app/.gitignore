@@ -1,0 +1,3 @@
+dist/
+guardflow-mcp-state.json*
+test-results/
