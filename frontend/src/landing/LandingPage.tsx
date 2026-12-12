@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GridIcon, LedgerIcon, MoonIcon, ShieldIcon, SunIcon } from '../components/Icons';
 import { CATEGORY } from '../components/Redaction';
-import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS } from '../data/mediaConstants';
+import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS, STAGE_FALLBACK_LIGHT } from '../data/mediaConstants';
 import type { ScanSpan } from '../engine/types';
 import { ElevatorPitchPlayer } from '../player/ElevatorPitchPlayer';
 import { followRoute } from '../router';
@@ -13,6 +13,7 @@ import '../styles/landing.css';
 
 const KineticMirror = lazy(() => import('./KineticMirror'));
 const plate = (theme: Prefs['theme']) => theme === 'dark' ? HERO_PLATE_DARK : HERO_PLATE_LIGHT;
+const stagePlate = (theme: Prefs['theme']) => theme === 'dark' ? HERO_PLATE_DARK : STAGE_FALLBACK_LIGHT;
 
 function Arrow() {
   return (
@@ -88,7 +89,7 @@ function Pitch({ theme, text, spans }: { theme: Prefs['theme']; text: string; sp
         motion.addEventListener('change', sync);
         observer.disconnect();
       }
-    });
+    }, { rootMargin: '700px 0px' });
     observer.observe(stage.current!);
     return () => {
       observer.disconnect();
@@ -96,7 +97,7 @@ function Pitch({ theme, text, spans }: { theme: Prefs['theme']; text: string; sp
     };
   }, []);
 
-  const still = <img data-stage-state="static" src={plate(theme)} width="1920" height="1080" alt="" />;
+  const still = <img data-stage-state="static" src={stagePlate(theme)} width="1920" height="1080" alt="" />;
   return (
     <section id="pitch" className="pitch-showcase" aria-label="GuardFlow walkthrough">
       <div id="pitch-video">

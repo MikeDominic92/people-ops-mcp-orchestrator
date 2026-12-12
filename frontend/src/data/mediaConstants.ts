@@ -5,6 +5,7 @@ export const PITCH_POSTER_LIGHT = '/media/pitch-poster-light.webp';
 export const PITCH_POSTER_DARK = '/media/pitch-poster-dark.webp';
 export const HERO_PLATE_LIGHT = '/media/editorial-hero-light.webp';
 export const HERO_PLATE_DARK = '/media/editorial-hero-dark.webp';
+export const STAGE_FALLBACK_LIGHT = '/media/kinetic-stage-fallback.webp';
 
 export const PITCH_CHAPTERS = [
   { id: 'intro', label: 'What GuardFlow Is', startSec: 0.0 },

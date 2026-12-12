@@ -6,7 +6,7 @@ import { ArchIcon, DeskIcon, GridIcon, LabIcon, LedgerIcon } from './Icons';
 export const VIEWS: { key: ViewKey; label: string; nav: string; short: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { key: 'workflows', label: 'Workflow Desk', nav: 'Desk', short: 'Desk', Icon: DeskIcon },
   { key: 'pii', label: 'PII Lab', nav: 'PII Lab', short: 'PII', Icon: LabIcon },
-  { key: 'mcp', label: 'MCP RBAC Matrix', nav: 'MCP RBAC', short: 'RBAC', Icon: GridIcon },
+  { key: 'mcp', label: 'Tool Permissions Matrix', nav: 'Tool Permissions', short: 'Tools', Icon: GridIcon },
   { key: 'ledger', label: 'Audit Ledger', nav: 'Audit Ledger', short: 'Ledger', Icon: LedgerIcon },
   { key: 'architecture', label: 'Architecture', nav: 'Architecture', short: 'Arch', Icon: ArchIcon },
 ];
