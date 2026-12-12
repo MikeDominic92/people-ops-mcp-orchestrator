@@ -1,0 +1,38 @@
+{
+  "name": "guardflow-mcp-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "start": "node dist/server.mjs",
+    "test": "node --test tests/*.test.mjs tests/ui-iframe.spec.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "@fontsource-variable/source-code-pro": "5.3.2",
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "lucide-react": "^1.0.0",
+    "proper-lockfile": "4.1.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/proper-lockfile": "4.1.4",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "axe-core": "^4.10.0",
+    "esbuild": "^0.28.2",
+    "playwright": "1.65.2",
+    "typescript": "5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

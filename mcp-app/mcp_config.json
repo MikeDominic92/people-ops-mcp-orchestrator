@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "console": {
+      "command": "node",
+      "args": ["${PLUGIN_ROOT}/dist/server.mjs"],
+      "env": {
+        "GUARDFLOW_MCP_STATE_PATH": "${PLUGIN_DATA}/guardflow-mcp-state.json"
+      }
+    }
+  }
+}

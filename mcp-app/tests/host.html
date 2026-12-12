@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Test host</title>
+<style>body { margin: 0 } iframe { display: block; width: 100vw; height: 100vh; border: none }</style>
+<iframe sandbox="allow-scripts" title="GuardFlow"></iframe>
+<script>
+  const pane = document.querySelector('iframe');
+  window.messages = [];
+  window.addEventListener('message', async event => {
+    if (event.source !== pane.contentWindow) return;
+    const message = event.data;
+    messages.push(message);
+    const { method, id, params } = message;
+    if (!method || id === undefined || window.mode === 'standalone') return;
+    const response = { jsonrpc: '2.0', id };
+    if (window.mode === 'error') {
+      response.error = { code: -32603, message: 'Host unavailable' };
+    } else if (method === 'ui/initialize') {
+      response.result = {
+        protocolVersion: params.protocolVersion,
+        hostInfo: { name: 'GuardFlow test host', version: '1' },
+        hostCapabilities: window.mode === 'limited' ? {} : { serverTools: {} },
+        hostContext: { theme: window.theme },
+      };
+    } else if (method === 'tools/call') {
+      response.result = await window.stdio(params);
+    } else {
+      response.error = { code: -32601, message: 'Unsupported request' };
+    }
+    event.source.postMessage(response, '*');
+  });
+</script>
+</html>
