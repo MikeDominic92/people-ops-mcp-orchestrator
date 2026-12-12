@@ -1,17 +1,28 @@
 # GuardFlow
 
-An HR request desk that pulls SSNs, salaries, card numbers, IBANs, and ADA details out of a note before any AI step can read it, keeps every MCP tool read-first, and leaves pay, accommodation, and HRIS writes to a named person. <!-- claim:eval_pass -->50 of 50 golden security cases pass.<!-- /claim -->
+Let HR teams use AI safely: strip SSNs, salaries, card numbers, and medical notes on your device before AI ever sees a word. <!-- claim:eval_pass -->50 of 50 golden security cases pass.<!-- /claim -->
+
+**[▶ Live Demo (No Login)](https://guardflow-ops-preview.netlify.app/console)** · **[▶ 30-sec video](https://guardflow-ops-preview.netlify.app/#pitch-video)** · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md)
+
+<a href="https://guardflow-ops-preview.netlify.app/#pitch-video">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./frontend/public/media/pitch-poster-dark.webp">
+    <img alt="GuardFlow 30-second walkthrough: live on-device PII redaction mirror, Tool Permissions human gate, and linked SHA-256 audit receipts" src="./frontend/public/media/pitch-poster-light.webp" width="760">
+  </picture>
+</a>
+
+| Dimension | Verified Evidence |
+| --- | --- |
+| **Problem Solved** | Stops HR notes containing SSNs, salaries, card numbers, and medical details from leaking into AI prompts or triggering unauthorized payroll writes. |
+| **Technical Skills Proven** | On-device PII redaction (`pii-core.ts`), Luhn and Mod-97 checksums plus homoglyph lookalike detection, read-first MCP Tool Permissions with separation-of-duties (`rbac.ts`), and RFC 8785 SHA-256 audit receipt chains (`ledger.ts`). |
+| **Verified Eval Proof** | `50/50` golden security evals passed (`1.00` PII redaction recall and precision, `0.00%` unauthorized write rate, `1.00` hash chain validity, `0.9944` Brier Skill Score, synthetic seed `20261207`). |
+| **Interview Code Map** | Redaction engine ([pii-core.ts](frontend/src/engine/pii-core.ts)), HMAC vault ([crypto.ts](frontend/src/engine/crypto.ts)), Tool Permissions ([rbac.ts](frontend/src/engine/rbac.ts)), SHA-256 ledger ([ledger.ts](frontend/src/engine/ledger.ts)), FastAPI + PostgreSQL 16 parity ([backend/app](backend/app)). |
 
 [![ci](https://img.shields.io/github/actions/workflow/status/MikeDominic92/people-ops-mcp-orchestrator/ci.yml?branch=main&style=flat-square&label=ci)](.github/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-1F5E78?style=flat-square)](LICENSE)
 [![golden evals](https://img.shields.io/badge/golden%20evals-50%2F50-1F5E78?style=flat-square)](golden/results.json)
 
-[Live Browser Demo](https://guardflow-ops-preview.netlify.app/) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](docs/ARCHITECTURE.md) · [Engineering Decisions](docs/DECISIONS.md)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">
-  <img alt="GuardFlow data path: raw HR input, Web Worker PII firewall, egress labels and injection gate, read-first RBAC MCP matrix, EU AI Act Art. 14 human gate, strict IndexedDB receipt chain" src="./docs/arch-light.png" width="760">
-</picture>
+Built by Michael Hoang.
 
 > [!NOTE]
 > Runs 100% in your browser on synthetic RFC 2606 data (seed 20261207, zero login, zero API keys). The full FastAPI + SQLite/PostgreSQL 16 backend and its test suite live in this repo.
