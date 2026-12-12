@@ -5,7 +5,7 @@ import { Dialog } from './Dialog';
 const STEPS: { text: string; action: string; view?: ViewKey; golden?: boolean }[] = [
   { text: 'Compare the sample HR note in your browser tab with the AI prompt. Check that the Social Security number and salary are hidden and the request awaits human approval.', action: 'Run the shield test', golden: true },
   { text: 'Enter the same sample SSN twice. The Web Worker PII Firewall replaces both copies with the same token so the AI can match them without seeing the number.', action: 'Open PII Lab', view: 'pii' },
-  { text: 'Grant People Ops the update_comp_band tool. Review the outlined conflicts, then test the same role and tool. Only a person can change pay.', action: 'Open MCP RBAC Matrix', view: 'mcp' },
+  { text: 'Grant People Ops the update_comp_band tool. Review the outlined conflicts, then test the same role and tool. Only a person can change pay.', action: 'Open Tool Permissions', view: 'mcp' },
   { text: 'Select Simulate Tamper Test to alter receipt #2 in a copy. Then select Verify Chain Integrity to check the saved ledger.', action: 'Open Audit Ledger', view: 'ledger' },
   { text: `Follow a request from the Local Browser Tab through the Web Worker PII Firewall to the Human Approval Gate. Review the results of ${CLAIMS.total_cases} security tests.`, action: 'See how it fits together', view: 'architecture' },
 ];
