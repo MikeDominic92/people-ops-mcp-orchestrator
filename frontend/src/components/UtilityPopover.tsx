@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { navigate } from '../router';
 import { engine } from '../engine/store';
 import { LabStateIcon } from './Icons';
 
@@ -317,6 +318,9 @@ export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
             </button>
             <button type="button" className="pop-item" onClick={() => { close(); onWalkthrough(); }} data-testid="open-walkthrough">
               Guided Walkthrough
+            </button>
+            <button type="button" className="pop-item" onClick={() => navigate('/#pitch')} data-testid="open-overview">
+              Overview &amp; 30s pitch
             </button>
             <hr className="pop-rule" />
             <button type="button" className="pop-item" onClick={reset} disabled={busy} data-testid="reset-demo">

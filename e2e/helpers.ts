@@ -54,12 +54,19 @@ export function guard(page: Page, baseURL: string): Guard {
   page.on('response', (r) => {
     if (r.status() >= 400) g.failed.push(`${r.status()} ${r.url()}`);
   });
+  page.on('requestfailed', (r) => {
+    const error = r.failure()?.errorText;
+    // Seeking or closing the player can cancel an in-flight media range.
+    if (r.resourceType() === 'media' && error === 'net::ERR_ABORTED') return;
+    g.failed.push(`${error} ${r.url()}`);
+  });
   return g;
 }
 
-export async function boot(page: Page, path = '/') {
+export async function boot(page: Page, path = '/console') {
   await page.goto(path);
-  await expect(page.locator('[data-testid=app-shell]')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  const shell = new URL(page.url()).pathname === '/' ? 'landing-page' : 'app-shell';
+  await expect(page.getByTestId(shell)).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
 }
 
 export async function setTheme(page: Page, theme: 'light' | 'dark') {

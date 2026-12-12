@@ -6,59 +6,15 @@ import { buildReceipt, verifyChain } from './ledger';
 import { DEFAULT_POLICY, validatePattern } from './pii-core';
 import { piiClient } from './piiClient';
 import { cellKey, evaluateCall, RATE_LIMIT, sodViolations, toolResult, type Overrides } from './rbac';
-import { DEFAULT_PROFILE, DEFAULT_RULES, PROFILES, SEED_TEXT, checklistFor, seedRuns, seedTs, type SeedKind } from './seedData';
+import { DEFAULT_RULES, SEED_TEXT, checklistFor, seedRuns, seedTs, type SeedKind } from './seedData';
+import { LS_KEY, defaultPrefs, readPrefs, writePrefs, type Prefs } from '../landing/preferences';
 import type {
-  CellOverride, CustomRule, DetectorKey, HumanDecision, Invocation, OtelSpan, Policy, Receipt, Role, RunStatus,
+  CellOverride, CustomRule, HumanDecision, Invocation, OtelSpan, Policy, Receipt, Role, RunStatus,
   ScanResult, ToolName, WorkflowRun,
 } from './types';
 
-export const LS_KEY = 'guardflow:v1:state';
+export { LS_KEY, readPrefs, type Prefs };
 const CHANNEL = 'guardflow-sync';
-
-export interface Prefs {
-  v: 1;
-  seed: number;
-  theme: 'light' | 'dark';
-  profile: string;
-  policy: Policy;
-}
-
-function defaultPrefs(): Prefs {
-  return { v: 1, seed: SEED, theme: 'light', profile: DEFAULT_PROFILE, policy: { ...DEFAULT_POLICY } };
-}
-
-/** Runtime-validated read: any schema mismatch or parse error returns a clean seeded default. */
-export function readPrefs(): Prefs {
-  const base = defaultPrefs();
-  try {
-    const raw = localStorage.getItem(LS_KEY);
-    if (!raw) return base;
-    const p = JSON.parse(raw) as Partial<Prefs>;
-    if (!p || typeof p !== 'object' || p.v !== 1 || p.seed !== SEED) return base;
-    const policy = { ...base.policy };
-    if (p.policy && typeof p.policy === 'object') {
-      for (const k of Object.keys(policy) as DetectorKey[]) if (typeof p.policy[k] === 'boolean') policy[k] = p.policy[k];
-    }
-    return {
-      v: 1,
-      seed: SEED,
-      theme: p.theme === 'dark' ? 'dark' : 'light',
-      profile: PROFILES.some((x) => x.id === p.profile) ? (p.profile as string) : DEFAULT_PROFILE,
-      policy,
-    };
-  } catch {
-    return base;
-  }
-}
-
-function writePrefs(p: Prefs): boolean {
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(p));
-    return true;
-  } catch {
-    return false; // QuotaExceededError / SecurityError: keep running in memory
-  }
-}
 
 export interface Snapshot {
   status: 'booting' | 'ready' | 'error';
@@ -381,7 +337,7 @@ class Engine {
       const run = this.snap.workflows.find((w) => w.id === runId);
       if (!run) throw new Error(`Workflow ${runId} not found`);
       if (run.status !== 'pending_human_approval') throw new Error(`Workflow is ${run.status.replace(/_/g, ' ')}; no human decision is pending.`);
-      const { receipt, decision: d } = await this.decisionReceipt(run, decision, 'people_ops', notes, nowIso(), this.snap.receipts.at(-1));
+      const { receipt, decision: d } = await this.decisionReceipt(run, decision, 'hrbp_approver', notes, nowIso(), this.snap.receipts.at(-1));
       const status: RunStatus = decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'edits_requested';
       const updated: WorkflowRun = { ...run, status, decision: d };
       await this.persist((tx) => {

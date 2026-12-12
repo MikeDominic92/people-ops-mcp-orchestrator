@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { followRoute } from '../router';
 import { PROFILES } from '../engine/seedData';
 import type { Turn } from '../engine/types';
 import { ChevronIcon, Mark, MoonIcon, ShieldIcon, SunIcon } from './Icons';
@@ -39,11 +40,11 @@ export function TurnStrip(p: Props) {
   }, []);
   return (
     <header ref={ref} className="strip" data-testid="turn-strip">
-      <div className="strip-brand">
+      <a className="strip-brand" href="/" onClick={followRoute} aria-label="GuardFlow Overview" title="Overview">
         <Mark />
         <span className="strip-name">GuardFlow</span>
         <span className="strip-tag" aria-hidden="true">People Desk</span>
-      </div>
+      </a>
       <p className="sr-only" data-testid="turn-status" aria-live="polite">
         {p.status}
       </p>

@@ -1,10 +1,9 @@
 // Deterministic synthetic seed (seed=20261207). Every person, email, card, and IBAN below is
 // synthetic: emails use RFC 2606 reserved domains, card and IBAN values are published test numbers.
-import profilesJson from '../data/profiles.json';
-import type { ChecklistItem, CustomRule, Profile, Role } from './types';
+import { DEFAULT_PROFILE, PROFILES } from '../landing/preferences';
+import type { ChecklistItem, CustomRule, Role } from './types';
 
-export const PROFILES = profilesJson as unknown as Profile[];
-export const DEFAULT_PROFILE = 'deepgram-people-ai-ops';
+export { DEFAULT_PROFILE, PROFILES };
 
 export const ANCHOR_MS = Date.parse('2026-12-07T09:00:00Z');
 export const seedTs = (step: number) => new Date(ANCHOR_MS + step * 37_000).toISOString().replace('.000Z', 'Z');
@@ -67,7 +66,7 @@ export const CHECKLISTS: Record<string, [string, string, string][]> = {
   'deepgram-people-ai-ops': [
     ['Provision laptop, SSO, and baseline app access before Day 1', 'SOP-001', 'IT'],
     ['Complete I-9 verification from the tokenized identity record only', 'SOP-002', 'People Ops'],
-    ['Route offer and leveling to HR calibration review', 'SOP-003', 'HRBP Approver'],
+    ['Route offer and leveling to HR calibration review', 'SOP-003', 'Elena Vance (HRBP Approver)'],
     ['Handle the accommodation through the confidential ADA channel', 'SOP-004', 'People Ops'],
     ['Schedule manager intro and share the 30/60/90 plan template', 'SOP-005', 'Hiring Manager'],
   ],
