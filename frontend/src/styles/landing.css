@@ -12,10 +12,10 @@
 
 [data-theme='dark'] .landing {
   --wash: var(--canvas);
-  --clean-panel: #0e2829;
-  --sensitive: #65343b;
-  --mask: #164540;
-  --teal: #79e4cd;
+  --clean-panel: #182322;
+  --sensitive: #4d222a;
+  --mask: #182b2d;
+  --teal: #4fb3bf;
 }
 
 .landing-width {
@@ -95,7 +95,7 @@
 }
 
 .overview-bar a[aria-current] {
-  color: var(--accent);
+  color: var(--accent-ink);
   box-shadow: inset 0 -3px var(--accent);
 }
 
@@ -125,7 +125,7 @@
 
 .overview-bar a:hover,
 .overview-bar .nav-pitch svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* The hook and illustration share one spread. */
@@ -139,16 +139,10 @@
 
 .overview-hero h1 {
   align-self: end;
-  font-size: clamp(20px, 1.8vw, 25px);
-  font-weight: 510;
-  line-height: 1.28;
-  text-wrap: pretty;
-  letter-spacing: -0.017em;
 }
 
 .hero-hook {
   display: block;
-  margin-bottom: 13px;
   font-size: clamp(46px, 4.75vw, 68px);
   line-height: 0.99;
   letter-spacing: -0.046em;
@@ -157,20 +151,29 @@
 }
 
 .hero-hook em {
-  color: var(--accent);
+  color: var(--accent-ink);
   font-style: normal;
   white-space: nowrap;
 }
 
 .overview-hero > p {
   margin-block: 16px 23px;
-  max-width: 63ch;
+  max-width: 49ch;
+  font-size: clamp(17px, 1.45vw, 21px);
   color: var(--muted);
   line-height: 1.5;
   text-wrap: pretty;
 }
 
-.overview-hero strong {
+.trust-strip {
+  margin-top: 16px;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: balance;
+  font-size: 14px;
+}
+
+.trust-strip strong {
   color: var(--ink);
   font-weight: 650;
 }
@@ -498,7 +501,7 @@
 .stage-summary a,
 .overview-footer a {
   gap: 7px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-family: var(--font-heading);
   font-weight: 620;
 }
@@ -544,7 +547,7 @@
 
 .proof-ledger dl {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin: 25px 0 0;
 }
 
@@ -581,7 +584,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
   list-style: none;
 }
@@ -619,7 +622,7 @@
 }
 
 .permission-flow svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .permission-flow h3 {
@@ -657,14 +660,20 @@
 
 .scenario-starters a:hover span:first-child,
 .scenario-starters svg {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .scenario-starters svg {
   margin-top: auto;
 }
 
+.overview-footer > span {
+  margin-right: auto;
+}
+
 .overview-footer {
+  flex-wrap: wrap;
+  gap: 0 24px;
   margin-top: 64px;
   padding-block: 18px;
   border-top: 1px solid var(--line);
@@ -732,10 +741,6 @@
 }
 
 @media (max-width: 1120px) {
-  .overview-hero h1 {
-    font-size: 19px;
-  }
-
   .overview-hero > p {
     margin-block: 12px 17px;
   }
@@ -756,15 +761,6 @@
   .mirror-input-wrap textarea,
   .mirror-panels .sanitized {
     min-height: 4lh;
-  }
-
-  .proof-ledger dl {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    row-gap: 24px;
-  }
-
-  .proof-ledger dl > div:nth-child(5) {
-    border-left: 0;
   }
 }
 
@@ -824,6 +820,25 @@
   .scenario-starters svg {
     grid-area: 1 / 2 / 3 / 3;
     margin: 0;
+  }
+}
+
+@media (621px <= width <= 870px) {
+  .proof-ledger > dl {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    row-gap: 24px;
+  }
+
+  .proof-ledger > dl > div {
+    grid-column: span 2;
+  }
+
+  .proof-ledger > dl > div:nth-child(n+4) {
+    grid-column: span 3;
+  }
+
+  .proof-ledger > dl > div:nth-child(4) {
+    border-left: 0;
   }
 }
 
@@ -890,21 +905,10 @@
   }
 
   .overview-hero h1 {
-    grid-area: 1 / 1 / 3 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    grid-template-rows: subgrid;
-    align-items: center;
-    font-size: clamp(17px, 4.6vw, 21px);
-  }
-
-  .overview-hero h1 span:last-child {
-    grid-column: 1 / -1;
-    margin-top: 10px;
+    grid-area: 1 / 1;
   }
 
   .hero-hook {
-    margin-bottom: 0;
     font-size: clamp(25px, 7.65vw, 52px);
     line-height: 1.04;
   }
@@ -916,7 +920,14 @@
 
   .overview-hero > p {
     margin-block: 10px 14px;
+    font-size: clamp(15px, 3vw, 17px);
     line-height: 1.38;
+  }
+
+  .trust-strip {
+    margin-top: 12px;
+    font-size: 13px;
+    line-height: 1.4;
   }
 
   .hero-actions .open-demo,
@@ -998,7 +1009,12 @@
     padding-top: 36px;
   }
 
+  .overview-footer > span {
+    width: 100%;
+  }
+
   .overview-footer {
+    column-gap: 8px;
     margin-top: 32px;
   }
 }
@@ -1035,12 +1051,18 @@
     padding-block: 26px 12px;
   }
 
-  .proof-ledger dl,
+  .proof-ledger > dl,
   .proof-ledger details dl {
+    row-gap: 20px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .proof-ledger dl > div:nth-child(odd) {
+  .proof-ledger > dl > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .proof-ledger > dl > div:nth-child(even),
+  .proof-ledger details dl > div:nth-child(odd) {
     border: none;
   }
 

@@ -16,8 +16,8 @@ export const palette = {
     teal: '#0f6674', shield: '#be123c', verified: '#047857', folder: '#0f6674',
   },
   dark: {
-    canvas: '#111d26', paper: '#192c38', edge: '#334b5b', ticket: '#111d26', line: '#405768', ink: '#f6f7f2',
-    teal: '#2dd4bf', shield: '#fb7185', verified: '#34d399', folder: '#0f6674',
+    canvas: '#141513', paper: '#1c1e1b', edge: '#2f332e', ticket: '#181a17', line: '#3f453e', ink: '#eceee9',
+    teal: '#4fb3bf', shield: '#f43f5e', verified: '#34d399', folder: '#157a87',
   },
 };
 
@@ -80,7 +80,7 @@ export function paper(width: number, height: number, color: string, edge: string
   const grain = paperGrain(pen);
   const wash = pen.createLinearGradient(0, 0, width, height);
   wash.addColorStop(0, '#ffffff12');
-  wash.addColorStop(1, '#0b13190d');
+  wash.addColorStop(1, '#1415130d');
 
   function print(draw?: (pen: Pen) => void) {
     pen.save();
@@ -103,8 +103,8 @@ export function paper(width: number, height: number, color: string, edge: string
     // Keep the shape outside the texture so only its blurred shadow is visible.
     ctx.shadowOffsetX = ctx.canvas.width;
     ctx.shadowBlur = lift * 1.4;
-    ctx.shadowColor = '#0b131966';
-    ctx.fillStyle = '#0b1319';
+    ctx.shadowColor = '#14151366';
+    ctx.fillStyle = '#141513';
     ctx.beginPath();
     ctx.roundRect(pad - ctx.canvas.width, pad, width, height, radius);
     ctx.fill();

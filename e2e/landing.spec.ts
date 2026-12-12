@@ -70,7 +70,9 @@ for (const [width, height] of VIEWPORTS) {
       await expect(page.getByTestId('privacy-mirror')).toBeInViewport({ ratio: 1 });
       // The seed already contains the SSN. Require the new surrounding text and field count.
       await page.getByTestId('mirror-input').fill('Check this record: 123-45-6789');
-      await expect(page.getByTestId('mirror-output')).toHaveText('Check this record: SSN_SF67TZMVZW6Y');
+      const output = page.getByTestId('mirror-output');
+      await expect(output).toHaveText(/^Check this record: SSN_[A-Z2-7]{12}$/);
+      await expect(output).not.toContainText('SSN_SF67TZMVZW6Y');
       const verdict = page.getByTestId('mirror-verdict');
       await expect(verdict).toHaveAttribute('data-pending', 'false');
       await expect(verdict).toContainText('1 field masked');
@@ -79,13 +81,45 @@ for (const [width, height] of VIEWPORTS) {
   }
 }
 
-test('landing scorecard covers all 13 raw numeric claims exactly once', async ({ page }) => {
+test('mirror joins repeated values within a session and isolates fresh contexts from the public seed', async ({ page, browser, baseURL }) => {
+  const other = await browser.newContext({ baseURL });
+  const secondPage = await other.newPage();
+  const secondGuard = guard(secondPage, baseURL!);
+  async function token(tab: Page, path: string) {
+    await boot(tab, path);
+    const input = tab.getByTestId('mirror-input');
+    const output = tab.getByTestId('mirror-output');
+    await input.fill('123-45-6789');
+    await expect(output).toHaveText(/^SSN_[A-Z2-7]{12}$/);
+    const first = await output.innerText();
+    await input.fill('Again 123-45-6789 and 123-45-6789.');
+    await expect(output).toHaveText('Again ' + first + ' and ' + first + '.');
+    return first;
+  }
+  try {
+    const a = await token(page, '/');
+    const b = await token(secondPage, '/');
+    const seed = await token(page, '/?seed=20261207');
+    expect(seed).toBe('SSN_SF67TZMVZW6Y');
+    expect(new Set([a, b, seed]).size).toBe(3);
+    secondGuard.assertClean();
+  } finally {
+    await other.close();
+  }
+});
+
+test('landing scorecard covers all 10 numeric eval claims exactly once', async ({ page }) => {
   await boot(page, '/');
   const claims = readJson<Record<string, unknown>>('claims.json');
-  const expected = Object.entries(claims).filter(([, value]) => typeof value === 'number')
+  const expected = Object.entries(claims).filter(([key, value]) => key !== 'seed' && typeof value === 'number')
     .map(([key, value]) => [key, String(value)]);
-  expect(expected).toHaveLength(13);
+  expect(expected).toHaveLength(10);
+  const card = page.locator('#scorecard');
+  await expect(card.getByRole('heading')).toHaveText('Verified Security Benchmark (50 Cases)');
+  await expect(card).not.toContainText(String(claims.seed));
+  await expect(card.locator(':scope > dl dd')).toHaveText(['50/50', '100%', '100%', '0%', '100%']);
   await page.getByText('More test results', { exact: true }).click();
+  await expect(card.locator('details dd')).toHaveText(['0%', '100%', '100%', '0.9287']);
   const actual = await page.locator('[data-claim]').evaluateAll(nodes =>
     nodes.map(node => [node.getAttribute('data-claim'), node.getAttribute('data-value')]));
   expect(actual.sort()).toEqual(expected.sort());
@@ -106,6 +140,19 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
     await expect(player.locator('track[kind=captions]')).toHaveAttribute('src', '/media/guardflow-pitch.vtt');
   }
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.textTracks[0].cues?.length ?? 0)).toBeGreaterThan(0);
+  const mode = () => video.evaluate((v: HTMLVideoElement) => v.textTracks[0].mode);
+  const caption = inline.getByTestId('pitch-caption');
+  const toggle = inline.getByRole('button', { name: 'Captions' });
+  await expect.poll(mode).toBe('hidden');
+  await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 18; });
+  await expect(caption).toContainText('SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms');
+  expect((await caption.boundingBox())!.y).toBeGreaterThanOrEqual(await video.evaluate(v => v.getBoundingClientRect().bottom));
+  await toggle.click();
+  await expect.poll(mode).toBe('disabled');
+  await expect(caption).toBeHidden();
+  await toggle.click();
+  await expect.poll(mode).toBe('hidden');
+  await expect(caption).toContainText('before AI sees a word');
   const chapters = inline.getByRole('group', { name: 'Chapters' }).getByRole('button');
   const starts = [0, 7.2, 16.8, 22.3, 24.5, 26.7];
   await expect(chapters).toHaveCount(starts.length);
@@ -122,15 +169,32 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   await inline.getByText('Transcript', { exact: true }).click();
   await expect(transcript).toBeVisible();
   await expect(transcript).toContainText('GuardFlow lets HR teams use AI safely');
+  const allCues = await video.evaluate((v: HTMLVideoElement) =>
+    Array.from(v.textTracks[0].cues ?? [], cue => (cue as VTTCue).text).join(' '));
+  await expect(transcript).toHaveText(allCues);
 
   const watch = page.getByRole('button', { name: 'Watch 30s pitch' });
   await watch.click();
   await expect(dialog).toBeVisible();
   await expect(dialog.locator('video')).toHaveJSProperty('paused', false);
+  await expect(dialog.getByTestId('pitch-caption')).toContainText('GuardFlow lets HR teams use AI safely');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('dialog video')).toHaveJSProperty('paused', true);
   await expect(watch).toBeFocused();
+});
+
+test('landing footer links to the repository and portfolio', async ({ page }) => {
+  await boot(page, '/');
+  const footer = page.getByRole('contentinfo');
+  for (const [name, href] of [
+    ['GitHub', 'https://github.com/MikeDominic92/people-ops-mcp-orchestrator'],
+    ['Portfolio Hub', 'https://mikedominic-portfolio-26.netlify.app'],
+  ]) {
+    const link = footer.getByRole('link', { name });
+    await expect(link).toHaveAttribute('href', href);
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
 });
 
 function stageRequests(page: Page) {
@@ -202,6 +266,7 @@ for (const path of ['/console', '/?view=pii']) {
     await expect(page.getByTestId('landing-page')).toHaveCount(0);
     await openUtility(page);
     await expect(page.getByTestId('utility-panel').locator('a')).toHaveCount(1);
+    await expect(page.getByTestId('utility-panel').locator('a')).toHaveAttribute('href', 'https://mikedominic-portfolio-26.netlify.app');
     expect(downloads).toEqual([]);
   });
 }

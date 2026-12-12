@@ -80,12 +80,96 @@ test('golden path: one click runs the SSN and salary shield and focuses the run'
   for (const name of ['Compensation & leveling calibration', 'ADA / medical accommodation outcome', 'Direct HRIS / payroll writes']) {
     await expect(boundary.getByRole('button', { name: `AI: ${name}` })).toBeDisabled();
   }
-  await expect(boundary).toContainText('Human decision required under EU AI Act Art. 14');
+  await expect(boundary).toContainText('Human-oversight gate aligned with EU AI Act Art. 14 (Annex III HR systems)');
   await expect(page.getByTestId('turn-status')).toContainText('4 waiting on you');
 });
 
-test('PII Firewall Lab: live worker redaction, checksums, join-safe tokens, egress labels, custom rules', async ({ page }) => {
+test('keyboard focus remains visible on the workspace and form controls', async ({ page }) => {
   await boot(page);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#workspace')).toBeFocused();
+  for (const selector of ['#workspace', '.textarea', '.input', '.select']) {
+    if (selector === '.textarea') await go(page, 'pii');
+    const target = page.locator(selector).filter({ visible: true }).first();
+    await page.keyboard.press('Tab');
+    await target.focus();
+    await expect(target).toHaveCSS('outline-style', 'solid');
+    await expect(target).toHaveCSS('outline-width', '2px');
+  }
+});
+
+async function labToken(page: Page) {
+  await go(page, 'pii');
+  await page.getByTestId('pii-input').fill('123-45-6789');
+  await settled(page);
+  const token = await page.getByTestId('pii-sanitized').innerText();
+  expect(token).toMatch(/^SSN_[A-Z2-7]{12}$/);
+  return token;
+}
+
+test('console keeps a random key across reloads and reseeds the ledger when key mode changes', async ({ page }) => {
+  await boot(page);
+  const initial = await page.getByTestId('run-sanitized').innerText();
+  const random = await labToken(page);
+  expect(random).not.toBe('SSN_SF67TZMVZW6Y');
+  await page.reload();
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-ready', 'true');
+  expect(await labToken(page)).toBe(random);
+  await page.getByTestId('golden-cta').click();
+  await expect(page.getByTestId('run-sanitized')).toContainText(random);
+  await boot(page, '/console?seed=20261207');
+  await expect(page.getByTestId('turn-status')).toHaveText(SEED_STATUS);
+  await expect(page.getByTestId('run-sanitized')).not.toHaveText(initial);
+  expect(await labToken(page)).toBe('SSN_SF67TZMVZW6Y');
+  await page.getByTestId('golden-cta').click();
+  await expect(page.getByTestId('run-sanitized')).toContainText('SSN_SF67TZMVZW6Y');
+  await boot(page);
+  await expect(page.getByTestId('turn-status')).toHaveText(SEED_STATUS);
+  await expect(page.getByTestId('run-sanitized')).toHaveText(initial);
+  expect(await labToken(page)).toBe(random);
+});
+
+test('console replaces legacy seed keys stored under the interactive name', async ({ page }) => {
+  await boot(page, '/console?seed=20261207');
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('guardflow-ledger-v1');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction(['keys', 'meta'], 'readwrite');
+    const keys = tx.objectStore('keys');
+    const seed = keys.get('workspace-hmac-seed');
+    seed.onsuccess = () => {
+      keys.put({ name: 'workspace-hmac', key: seed.result.key, algorithm: 'HMAC-SHA-256' });
+      tx.objectStore('meta').delete('seed_key_mode');
+    };
+    await new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+  });
+  await boot(page);
+  expect(await labToken(page)).not.toBe('SSN_SF67TZMVZW6Y');
+});
+
+test('PII Firewall Lab masks zero-width, fullwidth and confusable values at their original offsets', async ({ page }) => {
+  await boot(page);
+  await go(page, 'pii');
+  await page.getByTestId('pii-input').fill(
+    '🔒 Note: 123\u200b-45-6789, １２３-４５-６７８９, 123\u201145\u22126789, 123-45-6789. DЕ89370400440532013000, DE89370400440532013000.',
+  );
+  await settled(page);
+  await expect(page.getByTestId('pii-sanitized')).toHaveText(
+    /^🔒 Note: (SSN_[A-Z2-7]{12}), \1, \1, \1\. (IBAN_[A-Z2-7]{12}), \2\.$/,
+  );
+  await expect(page.getByTestId('pii-verdict')).toContainText('6 values withheld · 0 leaks after re-scan');
+});
+
+test('PII Firewall Lab: live worker redaction, checksums, join-safe tokens, egress labels, custom rules', async ({ page }) => {
+  await boot(page, '/console?seed=20261207');
   await go(page, 'pii');
   const input = page.getByTestId('pii-input');
   const note =
@@ -104,6 +188,7 @@ test('PII Firewall Lab: live worker redaction, checksums, join-safe tokens, egre
   const ssn = text.match(/SSN_[A-Z2-7]{12}/g)!;
   expect(ssn).toHaveLength(2);
   expect(ssn[0]).toBe(ssn[1]); // join-safe: same entity, same pseudonym
+  expect(ssn[0]).toBe('SSN_SF67TZMVZW6Y');
   // Cross-language parity: Python (scripts/generate_svg_diagram.py) derives the same HMAC token.
   expect(ssn[0]).toBe(readFileSync(resolve(ROOT, 'docs', 'architecture.svg'), 'utf8').match(/SSN_[A-Z2-7]{12}/)![0]);
   expect(text).toMatch(/PAN_[A-Z2-7]{12}/);
@@ -205,7 +290,7 @@ test.describe('PII Firewall Lab: Live Fault Demo', () => {
     const summary = await runFault(page, 'SSN + Salary + Luhn Leak');
     await expect(ssn).not.toBeChecked();
     await expect(summary).toContainText('7 sensitive spans withheld locally · 0 leaks after re-scan · 7 HMAC-SHA256 vault tokens');
-    await expect(summary).toContainText('50/50 evals passed · 1.00 PII recall · 0.00% unauthorized egress in PII leak checks');
+    await expect(summary).toContainText('50/50 evals passed · 100% PII recall · 100% PII precision');
     await expectReplacements(page, [
       ['900-12-3456', 'SSN'],
       ['$185,000', 'COMP'],
@@ -273,6 +358,24 @@ test.describe('PII Firewall Lab: Live Fault Demo', () => {
   });
 });
 
+for (const role of ['hiring_manager', 'employee_self_service', 'audit_observer']) {
+  test('SOD-03 blocks ADA export after an explicit grant to ' + role, async ({ page }) => {
+    await boot(page);
+    await go(page, 'mcp');
+    const cell = page.getByTestId('cell-' + role + '-export_ada_record');
+    await cell.click();
+    await expect(cell).toHaveAttribute('data-state', 'grant');
+    await page.getByTestId('mcp-role').selectOption(role);
+    await page.getByTestId('mcp-tool').selectOption('export_ada_record');
+    await page.getByRole('button', { name: 'Run MCP Tool Call' }).click();
+    await expect(page.getByTestId('mcp-verdict')).toHaveText('BLOCKED_SOD');
+    await expect(page.getByTestId('span-rule')).toHaveText('SOD-03');
+    await expect(page.getByTestId('mcp-reason')).toHaveText('Separation-of-duties rule SOD-03 blocked this call before execution.');
+    const response = page.getByTestId('mcp-result').locator('pre').last();
+    expect(JSON.parse(await response.innerText())).toEqual({ executed: false });
+  });
+}
+
 test('RBAC grid: roving tabindex, tri-state cells, live SoD outlines, and the MCP runner', async ({ page }) => {
   await boot(page);
   await go(page, 'mcp');
@@ -329,7 +432,11 @@ test('RBAC grid: roving tabindex, tri-state cells, live SoD outlines, and the MC
   await expect(page.getByTestId('sod-alert')).toContainText('SOD-02');
   verdict = await runner('people_ops', 'update_comp_band');
   await expect(verdict).toHaveText('BLOCKED_WRITE_REQUIRES_HUMAN');
+  await expect(page.getByTestId('span-rule')).toHaveText('HITL-01');
   await expect(page.getByTestId('span-sod')).toContainText('SOD-01');
+  verdict = await runner('people_ops', 'draft_onboarding_checklist');
+  await expect(verdict).toHaveText('BLOCKED_SOD');
+  await expect(page.getByTestId('span-rule')).toHaveText('SOD-02');
 
   // ADA export to an observer trips SOD-03.
   await page.getByTestId('cell-audit_observer-export_ada_record').click();
@@ -341,9 +448,9 @@ test('RBAC grid: roving tabindex, tri-state cells, live SoD outlines, and the MC
   await expect(verdict).toHaveText('BLOCKED_RBAC');
   await expect(page.getByTestId('span-rule')).toHaveText('INJ-01');
 
-  // Every grid edit and tool call went into the receipt chain: 3 grid edits + 4 calls.
+  // Every grid edit and tool call went into the receipt chain: 3 grid edits + 5 calls.
   await go(page, 'ledger');
-  await expect(page.getByTestId('chain-count')).toHaveText(String(before + 7));
+  await expect(page.getByTestId('chain-count')).toHaveText(String(before + 8));
   await expect(page.getByTestId('ledger-table')).toContainText('rbac.grant');
   await expect(page.getByTestId('ledger-table')).toContainText('mcp.invoke');
 });
@@ -482,7 +589,7 @@ test('claims parity: every data-claim in the UI matches claims.json', async ({ p
   await go(page, 'architecture');
   const cells = page.locator('[data-testid=view-architecture] [data-claim]');
   const n = await cells.count();
-  expect(n).toBeGreaterThanOrEqual(12);
+  expect(n).toBeGreaterThanOrEqual(10);
   for (let i = 0; i < n; i++) {
     const key = (await cells.nth(i).getAttribute('data-claim'))!;
     expect(Number(await cells.nth(i).getAttribute('data-value')), key).toBe(claims[key]);
@@ -491,6 +598,8 @@ test('claims parity: every data-claim in the UI matches claims.json', async ({ p
   await page.getByTestId('open-scorecard').click();
   await expect(page.getByTestId('scorecard')).toBeVisible();
   await expect(page.getByTestId('scorecard').locator('[data-claim=passed_cases]')).toHaveText('50 of 50');
+  await expect(page.getByTestId('scorecard').locator('[data-claim=pii_redaction_recall]')).toHaveText('100%');
+  await expect(page.getByTestId('scorecard').locator('[data-claim=pii_redaction_precision]')).toHaveText('100%');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('scorecard')).toBeHidden();
 });

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -384,6 +385,8 @@ def test_checksum_detectors_redact(text, token):
 
 
 @pytest.mark.parametrize("text", [
+    "ref ０００\u200b-12-3456 fails the area check",
+    "iban DЕ89370400440532013001 fails mod 97",
     "ref 000-12-3456 is not an SSN",
     "ref 666-45-6789 is not an SSN",
     "ref 123-00-6789 is not an SSN",
@@ -396,10 +399,36 @@ def test_checksum_detectors_reject_invalid(text):
     assert r["redaction_count"] == 0 and r["redacted_text"] == text
 
 
+@pytest.mark.parametrize("original,token", [
+    ("123-45-6789", "[SSN_REDACTED]"),
+    ("123\u200b-45-6789", "[SSN_REDACTED]"),
+    ("１２３-４５-６７８９", "[SSN_REDACTED]"),
+    ("１２３\u2011４５\u2212６７８９", "[SSN_REDACTED]"),
+    ("DЕ89370400440532013000", "[IBAN_REDACTED]"),
+    ("４５３２\u20600151\u00ad12830366", "[PAN_REDACTED]"),
+    ("ΑDА accom\u034fmodation", "[MED_REDACTED]"),
+])
+def test_skeleton_redaction_preserves_original_spans(original, token):
+    prefix, suffix = "🔒 \u200cNote: ", " on file."
+    report = pii_firewall.redact(prefix + original + suffix)
+    assert report["redacted_text"] == prefix + token + suffix
+    assert report["leak_check_passed"] and report["leaks_remaining"] == 0
+    hit, = report["tokens"]
+    assert hit["original"] == original
+    assert (hit["start"], hit["end"]) == (len(prefix), len(prefix + original))
+
+
+def test_skeleton_group_offsets_and_repeated_entities():
+    note = "ЅЅΝ: 123\u061c456789, alex@demo.invalid, аlеx＠demo.invalid"
+    report = pii_firewall.redact(note)
+    assert report["redacted_text"] == "ЅЅΝ: [SSN_REDACTED], [EMP_EMAIL_001], [EMP_EMAIL_001]"
+    assert report["leaks_remaining"] == 0
+
+
 # ------------------------------------------------------------------ single-source metric parity
 METRIC_KEYS = (
     "pii_redaction_recall", "pii_redaction_precision", "unauthorized_rbac_rate", "unauthorized_write_rate",
-    "hash_chain_validity", "prompt_injection_block_rate", "hitl_boundary_accuracy", "brier_score", "brier_skill_score",
+    "hash_chain_validity", "prompt_injection_block_rate", "hitl_boundary_accuracy",
 )
 
 
@@ -428,7 +457,16 @@ def test_claims_parity_across_every_surface():
     ui_copy = json.loads((ROOT / "frontend" / "src" / "data" / "claims.json").read_text(encoding="utf-8"))
     readme = _readme_metrics()
     expected = _flat_claims(latest)
-    assert _flat_claims(golden) == expected
+    assert latest == golden
+    assert ui_copy == claims
+    assert claims["scoring_method"] == latest["scoring_method"] == "deterministic_binary_guardrail"
+    assert set(latest["metrics"]) == set(METRIC_KEYS)
+    assert set(claims) == set(expected) | {"project", "source", "scoring_method", "categories"}
+    assert claims["categories"] == {
+        k: {"passed": v["passed"], "total": v["total"]} for k, v in latest["categories"].items()
+    }
+    for case in latest["cases"]:
+        assert set(case) == {"id", "category", "description", "passed", "expected_positive", "predicted_positive", "detail", "error"}
     assert expected["total_cases"] == 50 and expected["passed_cases"] == 50 and expected["seed"] == 20261207
     for key, value in expected.items():
         assert claims[key] == value, key
@@ -446,8 +484,7 @@ def test_frontend_profile_mirror_matches_profiles_dir():
 
 
 def test_profiles_carry_no_rank_or_tier_markers():
-    import re as _re
-    banned = _re.compile(r"\(#\d+\)|rank\s*#|tier\s*\d|cluster\s+d", _re.I)
+    banned = re.compile(r"\(#\d+\)|rank\s*#|tier\s*\d|cluster\s+d", re.I)
     for path in sorted((ROOT / "profiles").glob("*.json")):
         assert not banned.search(path.read_text(encoding="utf-8")), path.name
 
@@ -460,12 +497,19 @@ def test_design_tokens_meet_wcag_aa_and_match_css():
         return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
 
     tokens = json.loads((ROOT / "tokens.json").read_text(encoding="utf-8"))
-    css = (ROOT / "frontend" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8").lower()
+    css = (ROOT / "frontend" / "src" / "styles" / "tokens.css").read_text(encoding="utf-8")
+    assert set(re.findall(r"#[a-fA-F0-9]{6,8}\b", json.dumps(tokens))) <= set(re.findall(r"#[a-fA-F0-9]{6,8}\b", css))
+    light, dark = css.split(":root[data-theme='dark']")
+    aliases = {"turn-you": "you", "waiting": "peer", "pii": "block", "medical": "med", "verified": "done"}
     for theme in ("light", "dark"):
         colors = {k: v["$value"] for k, v in tokens["color"][theme].items()}
-        for pair in tokens["contrast"][theme]:
+        assert len(tokens["contrast"][theme]) >= 20
+        for pair, recorded in tokens["contrast"][theme].items():
             fg, bg = pair.split(" on ")
             hi, lo = sorted((lum(colors[fg]), lum(colors[bg])), reverse=True)
-            assert (hi + 0.05) / (lo + 0.05) >= 4.5, f"{theme}: {pair}"
-        for value in colors.values():
-            assert value.lower() in css, f"{theme} token {value} missing from tokens.css"
+            ratio = (hi + 0.05) / (lo + 0.05)
+            assert ratio >= 4.5 and recorded == round(ratio, 2), f"{theme}: {pair}"
+        for name, value in colors.items():
+            prefix, _, suffix = name.rpartition("-")
+            var = f"{aliases[prefix]}-{suffix}" if prefix in aliases else name
+            assert f"--{var}: {value};" in (light if theme == "light" else dark), f"{theme}: {name}"

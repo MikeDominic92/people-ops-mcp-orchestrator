@@ -201,6 +201,9 @@ function decisionSummary(inv: Invocation) {
     case 'RATE-01': return 'This role has reached its call limit. Try again in a minute.';
     case 'INJ-01': return 'GuardFlow blocked a suspicious instruction before the tool ran.';
     case 'RBAC-01': return 'This role lacks permission to use the tool.';
+    case 'SOD-01':
+    case 'SOD-02':
+    case 'SOD-03': return `Separation-of-duties rule ${inv.policy_rule} blocked this call before execution.`;
     case 'HITL-01': return 'A named person must make this change. No records changed.';
     case 'RBAC-02': return 'Draft created for human review.';
     case 'RBAC-00': return 'Read allowed. No records changed.';

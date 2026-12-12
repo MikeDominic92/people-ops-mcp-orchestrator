@@ -14,6 +14,7 @@ export interface RbacRow {
 export interface KeyRow {
   name: string;
   key: CryptoKey;
+  mode?: 'random' | 'seed';
   publicJwk?: JsonWebKey;
   algorithm?: string;
 }

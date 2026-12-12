@@ -284,7 +284,7 @@ function JudgmentBoundary() {
               <span>AI: {action}</span>
             </button>
             <p id={`boundary-why-${i}`} className="boundary-why">
-              Human decision required under EU AI Act Art. 14. {why}
+              Human-oversight gate aligned with EU AI Act Art. 14 (Annex III HR systems). {why}
             </p>
           </li>
         ))}

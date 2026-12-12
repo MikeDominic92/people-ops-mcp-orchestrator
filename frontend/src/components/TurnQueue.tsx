@@ -64,7 +64,7 @@ export function TurnQueue({ runs, selectedRunId, onOpen }: { runs: WorkflowRun[]
         );
       })}
       <p className="queue-note">
-        No bulk approve, by design. EU AI Act Art. 14 expects a person to oversee each decision.
+        Review one case at a time. GuardFlow records a separate human decision for each case.
       </p>
     </aside>
   );

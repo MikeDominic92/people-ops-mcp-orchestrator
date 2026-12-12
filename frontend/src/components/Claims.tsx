@@ -11,19 +11,20 @@ export const CLAIMS = claims as Record<string, unknown> & {
 };
 
 export const EVAL_TITLE = `${CLAIMS.passed_cases}/${CLAIMS.total_cases} golden tests passed`;
-const percent = (v: number) => `${(v * 100).toFixed(2)}%`;
+export function percent(value: number) {
+  const n = value * 100;
+  return `${Number.isInteger(n) ? Math.round(n) : n.toFixed(1)}%`;
+}
 
 const ROWS: [string, string, (v: number) => string][] = [
   ['passed_cases', 'Security tests passed', (v) => `${v} of ${CLAIMS.total_cases}`],
-  ['pii_redaction_recall', 'PII recall (share found)', (v) => v.toFixed(2)],
-  ['pii_redaction_precision', 'PII precision (share of correct redactions)', (v) => v.toFixed(2)],
+  ['pii_redaction_recall', 'PII recall (share found)', percent],
+  ['pii_redaction_precision', 'PII precision (share of correct redactions)', percent],
   ['unauthorized_rbac_rate', 'Unauthorized access granted', percent],
   ['unauthorized_write_rate', 'Unauthorized writes', percent],
   ['hash_chain_validity', 'Valid receipt links', percent],
   ['prompt_injection_block_rate', 'Prompt injections blocked', percent],
   ['hitl_boundary_accuracy', 'Human review rules applied correctly', percent],
-  ['brier_score', 'Prediction error (Brier score)', (v) => v.toFixed(4)],
-  ['brier_skill_score', 'Gain over baseline (Brier skill)', (v) => v.toFixed(4)],
   ['wilson_95_lower', 'Pass rate lower bound (95% Wilson interval)', (v) => v.toFixed(4)],
   ['seed', 'Test data seed', (v) => String(v)],
 ];

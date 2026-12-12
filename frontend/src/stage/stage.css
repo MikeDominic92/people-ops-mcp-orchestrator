@@ -3,19 +3,19 @@
   --mirror-base: #eceee6;
   --mirror-paper: #f6f7f2;
   --mirror-ink: #14232e;
-  --mirror-accent: #0f6674;
+  --mirror-accent: #0b4f59;
   --mirror-line: #c2c8ba;
   min-width: 0;
   color: var(--mirror-ink);
 }
 
 .gf-mirror[data-theme='dark'] {
-  --mirror-surface: #111d26;
-  --mirror-base: #0b1319;
-  --mirror-paper: #213643;
-  --mirror-ink: #e6eef3;
-  --mirror-accent: #2dd4bf;
-  --mirror-line: #526676;
+  --mirror-surface: #1c1e1b;
+  --mirror-base: #141513;
+  --mirror-paper: #242723;
+  --mirror-ink: #eceee9;
+  --mirror-accent: #4fb3bf;
+  --mirror-line: #3f453e;
 }
 
 .gf-mirror-art {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deriveWorkspaceKey, utf8 } from '../engine/crypto';
+import { deriveWorkspaceKey, isDeterministicSeedMode, utf8 } from '../engine/crypto';
 import { DEFAULT_POLICY, scanText, type CoreScan } from '../engine/pii-core';
 import type { CustomRule } from '../engine/types';
 
@@ -9,10 +9,16 @@ const rules: CustomRule[] = [{
   id: 'ada-leave', name: 'MED', pattern: String.raw`\b[Aa][Dd][Aa]\s+[Ll][Ee][Aa][Vv][Ee]\b`, enabled: true,
 }];
 
-let key: Promise<CryptoKey> | undefined;
+const keys = new Map<boolean, Promise<CryptoKey>>();
 
 async function scanNote(text: string) {
-  const workspaceKey = await (key ??= deriveWorkspaceKey());
+  const deterministic = isDeterministicSeedMode();
+  let key = keys.get(deterministic);
+  if (!key) {
+    key = deriveWorkspaceKey({ deterministic });
+    keys.set(deterministic, key);
+  }
+  const workspaceKey = await key;
   const result = await scanText(text, DEFAULT_POLICY, rules, async (message) =>
     new Uint8Array(await crypto.subtle.sign('HMAC', workspaceKey, utf8(message))));
   for (const field of [...result.spans, ...result.withheld]) {

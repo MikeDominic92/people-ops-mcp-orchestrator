@@ -6,21 +6,23 @@
   --pitch-line: #dce0d5;
   --pitch-tint: #e2f1f2;
   --pitch-accent: #0f6674;
-  --pitch-on-accent: #fff;
+  --pitch-accent-text: #0b4f59;
+  --pitch-on-accent: #ffffff;
   min-width: 0;
   color: var(--pitch-ink);
   font: 400 15px/1.5 var(--font-body, 'Atkinson Hyperlegible Next Variable', sans-serif);
 }
 
 .gf-pitch[data-theme='dark'] {
-  --pitch-surface: #111d26;
-  --pitch-ink: #e6eef3;
-  --pitch-muted: #aec0cc;
-  --pitch-track: #526676;
-  --pitch-line: #33424f;
-  --pitch-tint: #0f3739;
-  --pitch-accent: #2dd4bf;
-  --pitch-on-accent: #0b1319;
+  --pitch-surface: #1c1e1b;
+  --pitch-ink: #eceee9;
+  --pitch-muted: #a4aba2;
+  --pitch-track: #3f453e;
+  --pitch-line: #2f332e;
+  --pitch-tint: #182b2d;
+  --pitch-accent: #157a87;
+  --pitch-accent-text: #4fb3bf;
+  --pitch-on-accent: #ffffff;
 }
 
 .gf-pitch :is(dialog, .gf-pitch-player) {
@@ -81,14 +83,20 @@
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #0b1319;
+  background: #141513;
   cursor: pointer;
 }
 
-.gf-pitch video::cue {
-  font-family: 'Atkinson Hyperlegible Next Variable', sans-serif;
-  color: #fff;
-  background: #0b1319;
+.gf-pitch-caption {
+  display: grid;
+  align-items: center;
+  padding: 8px 16px;
+  min-height: calc(2lh + 16px);
+  text-align: center;
+  text-wrap: balance;
+  line-height: 1.35;
+  color: var(--pitch-accent-text);
+  background: var(--pitch-tint);
 }
 
 .gf-pitch-panel {
@@ -111,7 +119,7 @@
 }
 
 .gf-pitch :is(button, input, summary):focus-visible {
-  outline: 2px solid var(--pitch-accent);
+  outline: 2px solid var(--pitch-accent-text);
   outline-offset: 2px;
 }
 
@@ -125,7 +133,7 @@
 .gf-pitch button:hover,
 .gf-pitch button[aria-pressed='true'] {
   background: var(--pitch-tint);
-  color: var(--pitch-accent);
+  color: var(--pitch-accent-text);
 }
 
 .gf-pitch .gf-pitch-watch {
@@ -142,7 +150,7 @@
 
 .gf-pitch :is(.gf-pitch-watch, .gf-pitch-play):hover {
   color: var(--pitch-on-accent);
-  background: color-mix(in srgb, var(--pitch-accent) 88%, var(--pitch-ink));
+  background: color-mix(in srgb, var(--pitch-accent) 88%, black);
 }
 
 .gf-pitch input[type='range'] {
@@ -210,7 +218,7 @@
   justify-content: space-between;
   border-radius: 4px;
   font-weight: 650;
-  color: var(--pitch-accent);
+  color: var(--pitch-accent-text);
 }
 
 .gf-pitch summary::-webkit-details-marker {
@@ -233,7 +241,8 @@
 }
 
 @container (max-width: 455px) {
-  .gf-pitch video::cue {
+  .gf-pitch-caption {
+    min-height: calc(3lh + 16px);
     font-size: 14px;
   }
 

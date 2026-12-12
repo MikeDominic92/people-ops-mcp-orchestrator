@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { percent } from '../components/Claims';
 import { EgressList } from '../components/EgressList';
 import { HighlightViewer } from '../components/HighlightViewer';
 import { LabIcon, NoteIcon, ShieldIcon, TokenIcon } from '../components/Icons';
@@ -231,13 +232,6 @@ export function PiiView({ snap, profile, notify }: { snap: Snapshot; profile: Pr
   );
 }
 
-// A passing PII eval requires a clean re-scan (evals/run_eval.py). A failed eval can
-// also mean a precision error, so only a full pass establishes a zero leak rate.
-const piiCases = claims.categories.pii_redaction;
-const egressCheck = piiCases.total > 0 && piiCases.passed === piiCases.total && claims.pii_redaction_recall === 1
-  ? `${((1 - piiCases.passed / piiCases.total) * 100).toFixed(2)}% unauthorized egress in PII leak checks`
-  : 'Unauthorized egress unverified';
-
 function ExecutiveSummary({ scan, fault, limited, error }: {
   scan: LiveScan | null;
   fault?: Fault;
@@ -306,8 +300,8 @@ function ExecutiveSummary({ scan, fault, limited, error }: {
       <p className="muted small num">
         <strong>Verified benchmark</strong>
         {' · '}{claims.passed_cases}/{claims.total_cases} evals passed
-        {' · '}{claims.pii_redaction_recall.toFixed(2)} PII recall
-        {' · '}{egressCheck}
+        {' · '}{percent(claims.pii_redaction_recall)} PII recall
+        {' · '}{percent(claims.pii_redaction_precision)} PII precision
       </p>
     </section>
   );

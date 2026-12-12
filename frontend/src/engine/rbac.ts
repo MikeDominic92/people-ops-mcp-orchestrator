@@ -119,6 +119,14 @@ export function evaluateCall(opts: {
   if (def.mode === 'write') {
     return { verdict: 'BLOCKED_WRITE_REQUIRES_HUMAN', policy_rule: 'HITL-01', reason: `${tool} is a write. The matrix allows it, but the AI layer never executes writes; a named human must perform it.` };
   }
+  const violation = sodViolations(overrides).find((v) => v.role === role && v.tools.includes(tool));
+  if (violation) {
+    return {
+      verdict: 'BLOCKED_SOD',
+      policy_rule: violation.rule,
+      reason: `${violation.message} Execution is refused until the separation-of-duties conflict is cleared.`,
+    };
+  }
   return { verdict: 'ALLOW_READ_ONLY', policy_rule: def.mode === 'propose_only' ? 'RBAC-02' : 'RBAC-00', reason: `${role} holds ${def.scope}. Executed as ${def.mode.replace('_', ' ')}; nothing was written.` };
 }
 

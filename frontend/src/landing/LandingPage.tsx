@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { GridIcon, LedgerIcon, MoonIcon, ShieldIcon, SunIcon } from '../components/Icons';
+import { GridIcon, LabIcon, LedgerIcon, Mark, MoonIcon, SunIcon } from '../components/Icons';
 import { CATEGORY } from '../components/Redaction';
 import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS, STAGE_FALLBACK_DARK, STAGE_FALLBACK_LIGHT } from '../data/mediaConstants';
 import type { ScanSpan } from '../engine/types';
@@ -29,10 +29,7 @@ function Navigation({ theme, onToggle }: { theme: Prefs['theme']; onToggle: () =
     <header className="overview-bar">
       <nav className="landing-width" aria-label="Main navigation">
         <a href="#overview" className="overview-brand">
-          <svg width="34" height="37" viewBox="0 0 34 37" fill="none" aria-hidden="true">
-            <path d="M17 1 32 7v10c0 9-6.6 15.8-15 19C8.6 32.8 2 26 2 17V7Z" fill="var(--accent)" />
-            <path d="m10 18 5 5 9-10" stroke="var(--on-accent)" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Mark width={34} height={34} />
           GuardFlow
         </a>
         <a href="#overview" aria-current="page">Overview</a>
@@ -56,14 +53,8 @@ function Navigation({ theme, onToggle }: { theme: Prefs['theme']; onToggle: () =
 function Hero({ theme }: { theme: Prefs['theme'] }) {
   return (
     <div className="overview-hero">
-      <h1>
-        <span className="hero-hook">Let HR teams use <em>AI safely:</em></span>{' '}
-        <span>strip SSNs, salaries, card numbers, and medical notes on your device before AI ever sees a word.</span>
-      </h1>
-      <p>
-        <strong>Michael Hoang</strong> built GuardFlow to redact PII on-device, spot lookalikes with checksums,
-        enforce Tool Permissions and link SHA-256 audit receipts.
-      </p>
+      <h1><span className="hero-hook">Let HR teams use <em>AI safely.</em></span></h1>
+      <p>Strip SSNs, salaries, card numbers, IBANs, and ADA notes on your device before AI ever sees a word.</p>
       <div className="hero-actions">
         <a href="/console" className="open-demo" onClick={followRoute} data-testid="open-demo">
           Open Live Browser Demo (Zero Login) <Arrow />
@@ -144,7 +135,7 @@ function Permissions() {
       <h2 id="flow-title">How tool permissions and human approval work</h2>
       <div>
         <article>
-          <ShieldIcon width={28} height={28} />
+          <LabIcon width={28} height={28} />
           <h3>1. On-Device Redaction</h3>
           <p>Your browser replaces sensitive details with tokens, then scans the draft again. The same salary gets the same token each time.</p>
         </article>
@@ -156,7 +147,7 @@ function Permissions() {
         <article>
           <LedgerIcon width={28} height={28} />
           <h3>3. Linked SHA-256 Audit Receipts</h3>
-          <p>Elena Vance (HRBP Approver) reviews each case. Her decision links to the previous receipt so an auditor can spot later edits.</p>
+          <p>Elena Vance (HR Business Partner) reviews each case. Her decision links to the previous receipt so an auditor can spot later edits.</p>
         </article>
       </div>
     </section>
@@ -166,7 +157,7 @@ function Permissions() {
 function Scenarios() {
   return (
     <section className="scenario-starters" id="scenarios" aria-labelledby="scenarios-title">
-      <h2 id="scenarios-title">Try a synthetic scenario</h2>
+      <h2 id="scenarios-title">Try a real-world HR scenario</h2>
       <div>
         {PROFILES.map((profile) => (
           <a key={profile.id} href={`/console?profile=${profile.id}`} onClick={followRoute}>
@@ -206,6 +197,9 @@ export default function LandingPage() {
       <main className="landing-width">
         <Hero theme={theme} />
         <PrivacyMirror text={text} onEdit={setText} scan={scan} />
+        <p className="trust-strip">
+          <strong>Built by Michael Hoang</strong> · On-device WebCrypto · Luhn, Mod-97 &amp; Unicode confusable checks · Role-based Tool Permissions · Linked SHA-256 receipts
+        </p>
         <Pitch theme={theme} text={text} spans={scan?.spans ?? []} />
         <ProofLedger />
         <Permissions />
@@ -213,6 +207,8 @@ export default function LandingPage() {
       </main>
       <footer className="landing-width overview-footer">
         <span>GuardFlow by Michael Hoang</span>
+        <a href="https://github.com/MikeDominic92/people-ops-mcp-orchestrator" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://mikedominic-portfolio-26.netlify.app" target="_blank" rel="noopener noreferrer">Portfolio Hub</a>
         <a href="#overview">Back to top <Arrow /></a>
       </footer>
     </div>

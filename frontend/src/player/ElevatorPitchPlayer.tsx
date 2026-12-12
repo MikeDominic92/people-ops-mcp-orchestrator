@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   PITCH_CAPTIONS_VTT, PITCH_CHAPTERS, PITCH_POSTER_DARK, PITCH_POSTER_LIGHT,
   PITCH_TRANSCRIPT, PITCH_VIDEO_MP4, PITCH_VIDEO_WEBM,
@@ -47,6 +47,7 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [captions, setCaptions] = useState(true);
+  const [caption, setCaption] = useState('');
   const [time, setTime] = useState(0);
   const [error, setError] = useState('');
   const modal = variant === 'modal';
@@ -78,11 +79,19 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
     setTime(seconds);
   }
 
-  function setTrack(enabled: boolean) {
+  useEffect(() => {
     const track = video.current?.textTracks[0];
-    if (track) track.mode = enabled ? 'showing' : 'disabled';
-    setCaptions(enabled);
-  }
+    if (!track) return;
+    // Hidden tracks still deliver timed cues without covering the recorded UI.
+    track.mode = captions ? 'hidden' : 'disabled';
+    const update = () => {
+      const cues = Array.from(track.activeCues ?? [], (cue) => (cue as VTTCue).text);
+      setCaption(cues.join(' '));
+    };
+    track.addEventListener('cuechange', update);
+    update();
+    return () => track.removeEventListener('cuechange', update);
+  }, [captions]);
 
   const player = (
     <div className="gf-pitch-player" role="group" aria-label="GuardFlow pitch">
@@ -92,7 +101,6 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
         playsInline
         preload={modal ? 'none' : 'metadata'}
         poster={theme === 'dark' ? PITCH_POSTER_DARK : PITCH_POSTER_LIGHT}
-        onLoadedMetadata={() => setTrack(captions)}
         onPlay={({ currentTarget }) => {
           // Inline and dialog players can share a landing page. Keep one narration audible.
           document.querySelectorAll<HTMLVideoElement>('.gf-pitch-player video').forEach((other) => {
@@ -110,6 +118,7 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
         <source src={PITCH_VIDEO_WEBM} type="video/webm" />
         <track kind="captions" src={PITCH_CAPTIONS_VTT} srcLang="en" label="English" default />
       </video>
+      {captions && <div className="gf-pitch-caption" data-testid="pitch-caption">{caption}</div>}
       <div className="gf-pitch-panel">
         <div className="gf-pitch-controls">
           <button type="button" className="gf-pitch-play" aria-label={playLabel} title={playLabel}
@@ -126,7 +135,7 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
             <Icon name={muted ? 'muted' : 'sound'} />
           </button>
           <button type="button" aria-label="Captions" title={captions ? 'Hide captions' : 'Show captions'}
-            aria-pressed={captions} onClick={() => setTrack(!captions)}>
+            aria-pressed={captions} onClick={() => setCaptions(!captions)}>
             <Icon name="captions" />
           </button>
         </div>

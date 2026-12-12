@@ -173,18 +173,46 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+# Keep the one-to-one folds in sync with frontend/src/engine/pii-core.ts.
+_LOOKALIKES = {
+    "А": "A", "а": "a", "В": "B", "С": "C", "с": "c", "Е": "E", "е": "e", "Н": "H", "І": "I", "і": "i",
+    "Ј": "J", "ј": "j", "К": "K", "к": "k", "М": "M", "О": "O", "о": "o", "Р": "P", "р": "p", "Ѕ": "S",
+    "ѕ": "s", "Т": "T", "Х": "X", "х": "x", "У": "Y", "у": "y", "Ӏ": "I", "ӏ": "l", "ԁ": "d", "һ": "h",
+    "Α": "A", "α": "a", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "ι": "i", "Κ": "K", "κ": "k",
+    "Μ": "M", "Ν": "N", "Ο": "O", "ο": "o", "Ρ": "P", "ρ": "p", "Τ": "T", "Υ": "Y", "Χ": "X", "χ": "x",
+    "Ϲ": "C", "ϲ": "c", "ν": "v", "ı": "i", "ſ": "s", "K": "K", "ℓ": "l",
+}
+_INVISIBLE = frozenset("\u200b\u200c\u200d\u200e\u200f\u2060\ufeff\u00ad\u034f\u061c")
+
+
+def _skeleton(text: str) -> tuple[str, list[int]]:
+    chars = []
+    index_map = []
+    for i, ch in enumerate(text):
+        if ch in _INVISIBLE:
+            continue
+        if "\uff01" <= ch <= "\uff5e":
+            ch = chr(ord(ch) - 0xFEE0)
+        elif "\u2010" <= ch <= "\u2015" or ch == "\u2212":
+            ch = "-"
+        chars.append(_LOOKALIKES.get(ch, ch))
+        index_map.append(i)
+    return "".join(chars), index_map
+
+
 def _find_spans(text: str) -> list[dict[str, Any]]:
+    skeleton, index_map = _skeleton(text)
     candidates: list[tuple[int, int, str]] = []
     for det in DETECTORS:
-        for m in det.pattern.finditer(text):
+        for m in det.pattern.finditer(skeleton):
             start, end = m.span(det.group)
             # Trim stray whitespace captured by optional `\s?` pieces.
-            while start < end and text[start].isspace():
+            while start < end and skeleton[start].isspace():
                 start += 1
-            while end > start and text[end - 1].isspace():
+            while end > start and skeleton[end - 1].isspace():
                 end -= 1
-            if end > start and (det.validate is None or det.validate(text[start:end])):
-                candidates.append((start, end, det.category))
+            if end > start and (det.validate is None or det.validate(skeleton[start:end])):
+                candidates.append((index_map[start], index_map[end - 1] + 1, det.category))
     candidates.sort(key=lambda c: (c[0], -(c[1] - c[0]), PRIORITY[c[2]]))
     chosen: list[dict[str, Any]] = []
     cursor = -1
@@ -219,10 +247,10 @@ def redact(text: str) -> dict[str, Any]:
             out.append(chunk)
         category, original = span["category"], span["original"]
         if category == "email":
-            key = original.lower()
+            key = _skeleton(original)[0].lower()
             token = email_vault.setdefault(key, f"[EMP_EMAIL_{len(email_vault) + 1:03d}]")
         elif category == "employee_id":
-            key = re.sub(r"[^0-9A-Za-z]", "", original).upper()
+            key = re.sub(r"[^0-9A-Za-z]", "", _skeleton(original)[0]).upper()
             token = emp_vault.setdefault(key, f"[EMP_ID_{len(emp_vault) + 1:03d}]")
         else:
             token = CATEGORY_TOKENS[category]
