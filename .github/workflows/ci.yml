@@ -19,13 +19,13 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install
-        run: pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
       - name: Confidentiality gate
         run: python scripts/check_confidentiality.py
       - name: Deterministic seed
         run: python scripts/seed_synthetic.py
       - name: Backend tests (includes claims parity across README, claims.json, golden/results.json)
-        run: pytest backend/tests -q
+        run: python -m pytest backend/tests -q
       - name: 50-case eval gate
         run: python evals/run_eval.py
       - name: Claims did not drift (golden/results.json carries a fresh timestamp, so compare the flat claims)
@@ -36,6 +36,25 @@ jobs:
           test -s docs/architecture.svg
           ! grep -Eq '<script|@import|https?://fonts' docs/architecture.svg docs/architecture-dark.svg
 
+  mcp-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install backend dependencies for cross-runtime tests
+        run: python -m pip install -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Install MCP app dependencies and Chromium
+        working-directory: mcp-app
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Build and test MCP app
+        run: make verify-mcp
+
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -43,23 +62,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Build
-        working-directory: frontend
+      - name: Install frontend dependencies and Chromium
         run: |
-          npm ci
-          npm run typecheck
-          npm run build
-          test -s dist/index.html
-          test "$(find dist -name '*.map' | wc -l)" -eq 0
+          npm ci --prefix frontend
+          cd e2e && npm ci && npx playwright install --with-deps chromium
+      - name: Build and run Playwright against Vite preview
+        run: |
+          make verify-e2e
+          test -s frontend/dist/index.html
       - name: Slop and rank denylist on source and dist
         run: |
           # Character classes keep this workflow file from matching its own denylist.
-          ! grep -rInE 'At a gl[a]nce|Static pr[e]view|animate-p[u]lse|Ra[n]k #|Ti[e]r [0-9]|Clust[e]r D|\(#[0-9]+\)|\bdr[e]am\b|\bback[u]p\b' frontend/src frontend/dist README.md docs profiles evals/golden.jsonl
-      - name: Playwright (static build on vite preview)
-        run: |
-          cd e2e && npm ci && npx playwright install --with-deps chromium
-          cd ../frontend && (npx vite preview --host 127.0.0.1 --port 4173 &) && sleep 2
-          cd ../e2e && BASE_URL=http://127.0.0.1:4173 npx playwright test
+          ! grep -rInE 'At a gl[a]nce|Static pr[e]view|animate-p[u]lse|Ra[n]k #|Ti[e]r [0-9]|Clust[e]r D|\(#[0-9]+\)|\bdr[e]am\b|\bback[u]p\b' frontend/src frontend/dist mcp-app/src README.md docs profiles evals/golden.jsonl
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
