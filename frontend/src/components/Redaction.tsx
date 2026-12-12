@@ -2,7 +2,6 @@
 // sanitized prompt, and a small SVG share bar of what was withheld. Read-only rendering: the text is
 // split on exact span offsets and on the run's own token set, so no regex guesses at user text.
 import { useId, type ReactNode } from 'react';
-import { egressLabel } from '../engine/pii-core';
 import type { ScanSpan, SpanKind, WithheldClass } from '../engine/types';
 
 export type Tone = 'shield' | 'comp' | 'med' | 'id' | 'custom';
@@ -13,11 +12,13 @@ export const TONE: Record<SpanKind, Tone> = {
 };
 
 export const CATEGORY: Record<SpanKind, string> = {
-  ssn: 'SSN', pan: 'Payment card', iban: 'Bank IBAN', compensation: 'Compensation', medical: 'ADA / medical',
-  email: 'Email', phone: 'Phone', address: 'Address', employee_id: 'Employee ID', custom: 'Custom rule',
+  ssn: 'SSN', pan: 'Payment card', iban: 'Bank account (IBAN)', compensation: 'Pay', medical: 'Medical or ADA',
+  email: 'Email', phone: 'Phone', address: 'Street address', employee_id: 'Employee ID', custom: 'Custom rule',
 };
 
 export const categoryOf = (w: { kind: SpanKind; rule?: string }) => (w.kind === 'custom' ? w.rule ?? 'Custom rule' : CATEGORY[w.kind]);
+
+export const leakLabel = (leaks: number) => `${leaks} ${leaks === 1 ? 'leak' : 'leaks'} after re-scan`;
 
 /** Raw note with each detected value wrapped in a rounded semantic chip. */
 export function RedactedText({ text, spans, testId, label }: { text: string; spans: ScanSpan[]; testId: string; label: string }) {
@@ -28,7 +29,12 @@ export function RedactedText({ text, spans, testId, label }: { text: string; spa
     if (s.start < last || s.end > text.length) return;
     parts.push(text.slice(last, s.start));
     parts.push(
-      <mark key={i} className={`pii-chip tone-${TONE[s.kind]}`} title={egressLabel(s.kind, s.rule)} data-kind={s.kind}>
+      <mark
+        key={i}
+        className={`pii-chip tone-${TONE[s.kind]}`}
+        title={`${categoryOf(s)} · Withheld from external AI and replaced by ${s.token}`}
+        data-kind={s.kind}
+      >
         {text.slice(s.start, s.end)}
       </mark>,
     );
@@ -59,7 +65,7 @@ export function SanitizedText({ text, withheld, testId, live = false }: { text: 
       parts.push(text.slice(last, m.index));
       const w = kindOf.get(m[0])!;
       parts.push(
-        <span key={i++} className={`vault-token tone-${TONE[w.kind]}`} title={w.label}>
+        <span key={i++} className={`vault-token tone-${TONE[w.kind]}`} title={`${categoryOf(w)} · This token keeps the original value private.`}>
           {m[0]}
         </span>,
       );
@@ -79,11 +85,11 @@ export function SanitizedText({ text, withheld, testId, live = false }: { text: 
 /** SVG stacked share bar: one segment per withheld class, sized by count. */
 export function WithheldBar({ withheld, width = 160 }: { withheld: WithheldClass[]; width?: number }) {
   const total = withheld.reduce((n, w) => n + w.count, 0);
-  const desc = total ? withheld.map((w) => `${w.count} ${categoryOf(w)}`).join(', ') : 'nothing withheld';
+  const desc = total ? withheld.map((w) => `${w.count} ${categoryOf(w)}`).join(', ') : 'no sensitive values detected';
   const clip = useId();
   let x = 0;
   return (
-    <svg className="share-bar" width={width} height="6" viewBox={`0 0 ${width} 6`} role="img" aria-label={`Withheld from AI: ${desc}`}>
+    <svg className="share-bar" width={width} height="6" viewBox={`0 0 ${width} 6`} role="img" aria-label={`Withheld from external AI · ${desc}`}>
       <clipPath id={clip}>
         <rect x="0" y="0" width={width} height="6" rx="3" />
       </clipPath>

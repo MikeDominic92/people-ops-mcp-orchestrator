@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EgressList } from '../components/EgressList';
 import { BlockIcon, CheckIcon, ClockIcon, EscalateIcon, LockIcon, NoteIcon, ReturnIcon, SealIcon, ShieldIcon, SparkIcon, TokenIcon } from '../components/Icons';
-import { RedactedText, SanitizedText, WithheldBar } from '../components/Redaction';
+import { leakLabel, RedactedText, SanitizedText, WithheldBar } from '../components/Redaction';
 import { TurnChip } from '../components/TurnQueue';
 import { scanKey, useLiveScan } from '../hooks';
 import { queueOrder, STATUS_LABEL } from '../engine/selectors';
@@ -52,15 +52,15 @@ function gateStage(run: WorkflowRun): [StageState, string] {
     case 'pending_human_approval':
       return ['active', 'Your decision is next'];
     case 'edits_requested':
-      return ['waiting', 'Clarification requested from the requester'];
+      return ['waiting', 'Waiting for the requester to clarify'];
     case 'finance_countersign':
-      return ['waiting', 'People Ops approved · Finance countersign'];
+      return ['waiting', 'Finance approval is next'];
     case 'approved':
       return ['done', `Approved and sealed in receipt #${run.decision?.receipt_seq ?? run.receipt_seq}`];
     case 'rejected':
       return ['blocked', 'Blocked by a human reviewer'];
     case 'blocked_policy':
-      return ['blocked', 'Never reached: nothing went to a model'];
+      return ['blocked', 'Policy stopped this request before drafting'];
     case 'no_ai_deterministic_rule':
       return ['done', `${run.route?.rule ?? 'Rule'} answered without AI`];
   }
@@ -83,20 +83,22 @@ function PipelineBar({ run, raw }: { run: WorkflowRun; raw: string | null }) {
   const [gate, gateDetail] = gateStage(run);
   const stages: { title: string; detail: ReactNode; state: StageState; extra?: ReactNode }[] = [
     {
-      title: 'Raw HR Intake',
-      detail: raw !== null ? `${raw.length} characters · kept in this tab` : 'Raw text not retained',
+      title: 'Private HR request',
+      detail: raw !== null ? 'Original note stays in this tab' : 'Original note no longer stored',
       state: 'done',
     },
     {
-      title: 'Web Worker PII Firewall',
-      detail: blocked ? `Injection gate matched: ${run.injection.join(', ')}` : `${vaulted} ${vaulted === 1 ? 'field' : 'fields'} vaulted · ${leakPct}% leak`,
+      title: 'PII firewall',
+      detail: blocked ? 'Prompt injection blocked before AI access' : `${vaulted} ${vaulted === 1 ? 'value' : 'values'} replaced by tokens · ${leakPct}% leak rate`,
       state: blocked ? 'blocked' : 'done',
       extra: !blocked && vaulted > 0 ? <WithheldBar withheld={run.withheld} width={132} /> : undefined,
     },
-    { title: 'Human Calibration Gate', detail: <>EU AI Act Art. 14 · {gateDetail}</>, state: gate },
+    run.status === 'no_ai_deterministic_rule'
+      ? { title: 'Local policy answer', detail: gateDetail, state: gate }
+      : { title: 'Human review', detail: <>EU AI Act Art. 14 · {gateDetail}</>, state: gate },
   ];
   return (
-    <ol className="pipeline-bar" aria-label="Human-in-the-loop pipeline" data-testid="pipeline-bar">
+    <ol className="pipeline-bar" aria-label="Privacy checks and approval steps" data-testid="pipeline-bar">
       {stages.map((s, i) => (
         <li key={s.title} className={`stage stage-${s.state}`} data-state={s.state}>
           <StageIcon state={s.state} n={i + 1} />
@@ -131,7 +133,7 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
         <p className="run-meta">
           <span data-testid="run-status">{STATUS_LABEL[run.status]}</span>
           <span aria-hidden="true"> · </span>
-          <span>requested as {run.actor_role.replace(/_/g, ' ')}</span>
+          <span>requested by {run.actor_role.replace(/_/g, ' ')}</span>
         </p>
       </header>
 
@@ -143,14 +145,14 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
             <span className="pane-icon pane-icon-raw" aria-hidden="true">
               <LockIcon />
             </span>
-            <h3 id="pane-raw-title">Raw HR Note <span className="pane-sub">(Never Sent to AI)</span></h3>
+            <h3 id="pane-raw-title">Original HR note <span className="pane-sub">(Never sent to AI)</span></h3>
             <span className="pill pill-quiet">Local only</span>
           </header>
           {raw !== null ? (
-            <RedactedText text={raw} spans={run.spans} label="Raw HR note with detected values highlighted" testId="run-raw" />
+            <RedactedText text={raw} spans={run.spans} label="Original HR note with private values highlighted" testId="run-raw" />
           ) : (
             <p className="diff-text diff-missing" data-testid="run-raw-missing">
-              Not retained. This note was typed in an earlier session; GuardFlow keeps raw text in memory only and stores the sanitized prompt plus its SHA-256.
+              This note was entered in an earlier session. Only the sanitized prompt and its SHA-256 fingerprint were saved.
             </p>
           )}
           <footer className="pane-foot">
@@ -166,7 +168,8 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
             <span className="pane-icon pane-icon-clean" aria-hidden="true">
               <TokenIcon />
             </span>
-            <h3 id="pane-clean-title">Sanitized AI Prompt <span className="pane-sub">(Vault Tokens Only)</span></h3>
+            <h3 id="pane-clean-title">{run.status === 'blocked_policy' || run.route ? 'Local copy' : 'Sanitized prompt'}</h3>
+            {run.leaks === 0 && <span className="pill pill-verified">Zero raw PII sent</span>}
           </header>
           <SanitizedText text={run.sanitized} withheld={run.withheld} testId="run-sanitized" />
           <footer className="pane-foot">
@@ -175,7 +178,7 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
             </span>
             <span className={run.leaks === 0 ? 'pill pill-verified' : 'pill pill-blocked'} data-testid="run-leaks">
               <ShieldIcon aria-hidden="true" />
-              {run.leaks} {run.leaks === 1 ? 'leak' : 'leaks'} after re-scan
+              {leakLabel(run.leaks)}
             </span>
           </footer>
         </section>
@@ -183,7 +186,7 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
 
       <section className="withheld" aria-labelledby="withheld-title">
         <h3 id="withheld-title" className="section-label">
-          Withheld from the AI <span className="section-count num">{vaulted}</span>
+          Withheld from external AI <span className="section-count num">{vaulted}</span>
         </h3>
         <EgressList withheld={run.withheld} testId="run-egress" />
       </section>
@@ -191,14 +194,14 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
       {run.status === 'blocked_policy' && (
         <p className="banner banner-block" data-testid="run-blocked">
           <BlockIcon aria-hidden="true" />
-          <span>Blocked before any model call. The prompt-injection gate matched: {run.injection.join(', ')}. Nothing was drafted and no tool ran.</span>
+          <span>Policy blocked this request before external AI routing. The firewall flagged “{run.injection.join('”, “')}”. No tool ran.</span>
         </p>
       )}
-      {run.route && (
+      {run.status === 'no_ai_deterministic_rule' && run.route && (
         <p className="banner banner-done" data-testid="run-no-ai">
           <CheckIcon aria-hidden="true" />
           <span>
-            {run.route.rule}: {run.route.reason}
+            Handled locally by {run.route.rule}. {run.route.reason}
           </span>
         </p>
       )}
@@ -211,7 +214,7 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
         {run.checklist.length > 0 && (
           <section className="subcard" aria-labelledby="checklist-title">
             <h3 id="checklist-title" className="subcard-title">
-              <SparkIcon aria-hidden="true" /> AI draft: proposed checklist
+              <SparkIcon aria-hidden="true" /> Draft checklist for human review
             </h3>
             <ol className="checklist">
               {run.checklist.map((c) => (
@@ -256,9 +259,9 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
 }
 
 const BOUNDARY = [
-  ['Compensation & leveling calibration', 'Pay, band, and level changes are decided by the HRBP Approver.'],
-  ['ADA / medical accommodation outcome', 'The ADA interactive process happens between people, not a model.'],
-  ['Direct HRIS / payroll writes', 'The AI layer holds no write scope. A named human performs every write.'],
+  ['Compensation & leveling calibration', 'An HR business partner decides pay and level changes.'],
+  ['ADA / medical accommodation outcome', 'The employee and HR discuss accommodation needs together.'],
+  ['Direct HRIS / payroll writes', 'Only an authorized person can change HR or payroll records.'],
 ];
 
 function JudgmentBoundary() {
@@ -267,7 +270,7 @@ function JudgmentBoundary() {
       <h3 id="boundary-title" className="subcard-title">
         <LockIcon aria-hidden="true" /> EU AI Act Art. 14 Human Judgment Boundary
       </h3>
-      <p className="muted small">These AI actions are switched off on purpose. The buttons exist so you can see what the model is not allowed to do.</p>
+      <p className="muted small">AI can help draft a checklist. These decisions and changes stay with people.</p>
       <ul className="boundary-list">
         {BOUNDARY.map(([action, why], i) => (
           <li key={action}>
@@ -287,7 +290,7 @@ function JudgmentBoundary() {
 
 // ------------------------------------------------------------------ decision bar
 const DECISIONS: { v: HumanDecision['decision']; label: string; hint: string; tone: string; Icon: typeof SealIcon }[] = [
-  { v: 'approve', label: 'Approve & Seal SHA-256 Receipt', hint: 'Sign off and append a hash-chained receipt', tone: 'approve', Icon: SealIcon },
+  { v: 'approve', label: 'Approve & Seal SHA-256 Receipt', hint: 'Sign off and save a verifiable audit record', tone: 'approve', Icon: SealIcon },
   { v: 'request_edit', label: 'Request Clarification', hint: 'Send back to the requester with notes', tone: 'clarify', Icon: ReturnIcon },
   { v: 'reject', label: 'Block / Escalate', hint: 'Stop this case and record why', tone: 'block', Icon: EscalateIcon },
 ];
@@ -308,7 +311,7 @@ function DecisionForm({ run, notify }: { run: WorkflowRun; notify: (m: string) =
     setErr('');
     try {
       const r = await engine.decide(run.id, decision, notes);
-      notify(`Decision recorded: ${r.decision?.decision.replace('_', ' ')} · receipt #${r.decision?.receipt_seq} appended with strict durability.`);
+      notify(`Decision recorded · ${r.decision?.decision.replace('_', ' ')} · receipt #${r.decision?.receipt_seq} saved.`);
     } catch (ex) {
       setErr((ex as Error).message);
     } finally {
@@ -422,7 +425,7 @@ function Composer({ profile, snap, onRan, notify }: { profile: Profile; snap: Sn
     <form className="composer card" onSubmit={run} aria-labelledby="composer-title" data-testid="composer">
       <div className="card-head">
         <h2 id="composer-title">New HR request</h2>
-        <p className="muted small">Runs through the same firewall, gates, and human decision as every case above.</p>
+        <p className="muted small">The firewall replaces private values with tokens before drafting. A person reviews each proposal.</p>
       </div>
       <div className="composer-grid">
         <div>
@@ -430,15 +433,15 @@ function Composer({ profile, snap, onRan, notify }: { profile: Profile; snap: Sn
           <input key={`t${key}`} id="wf-title" className="input" defaultValue={title} onInput={(e) => setTitle(e.currentTarget.value)} spellCheck={false} autoComplete="off" />
         </div>
         <div className="composer-prompt">
-          <label htmlFor="wf-prompt" className="field-label">Workflow prompt</label>
+          <label htmlFor="wf-prompt" className="field-label">HR request</label>
           <textarea key={`p${key}`} id="wf-prompt" className="textarea" rows={4} defaultValue={text} onInput={(e) => setText(e.currentTarget.value)} spellCheck={false} autoComplete="off" data-testid="workflow-prompt" />
         </div>
       </div>
       <div className="composer-foot">
         <p className={`verdict verdict-${tone}`} aria-live="polite" data-testid="composer-preview" data-pending={pending ? 'true' : 'false'} data-scan-key={scan ? scanKey(scan.text) : ''}>
           {scan
-            ? `${withheld} ${withheld === 1 ? 'value' : 'values'} will be withheld · ${scan.result.injection.length ? 'prompt-injection gate will block this' : scan.result.route ? `${scan.result.route.rule} answers this without AI` : 'goes to a human after drafting'}`
-            : 'Scanning in the worker'}
+            ? `${withheld} ${withheld === 1 ? 'value' : 'values'} withheld from external AI · ${scan.result.injection.length ? 'Policy will block this request before drafting' : scan.result.route ? `${scan.result.route.rule} answers this without AI` : 'A person reviews the draft'}`
+            : 'Checking the request locally'}
         </p>
         <button type="submit" className="btn btn-primary" disabled={busy} data-testid="workflow-run">
           Run governed workflow
