@@ -1212,11 +1212,16 @@ h3 {
 }
 
 @container case (min-width: 720px) {
+  .run-head,
+  .pipeline-bar {
+    padding-block: 8px;
+  }
+
   .run-head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 6px 16px;
+    gap: 4px 16px;
   }
 
   .run-head-top {
@@ -1249,6 +1254,7 @@ h3 {
 
   .diff {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-top: 8px;
   }
 }
 
@@ -1672,8 +1678,29 @@ h3 {
 }
 
 @container case (min-width: 720px) {
+  .withheld {
+    padding-block: 8px;
+  }
+
+  .withheld .egress-card {
+    padding: 6px;
+  }
+
+  .decision {
+    padding: 9px 18px;
+    gap: 6px;
+  }
+
+  .decision-legend {
+    margin-bottom: 5px;
+  }
+
   .decision-options {
     grid-template-columns: auto auto auto;
+  }
+
+  .decision-option {
+    padding: 8px 10px;
   }
 
   .decision-hint {
