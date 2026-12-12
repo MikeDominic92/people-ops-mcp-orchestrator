@@ -126,6 +126,35 @@ for (const [width, height] of [[360, 720], [720, 900]]) {
   }
 }
 
+test('iframe Tool Permissions verifies all 25 role-tool cells and blocks SOD-03', async t => {
+  const { frame, button } = await mount(t, 720, 900, 'light', 'connected');
+  await button('Tool Permissions').click();
+  const expected = {
+    people_ops: { read_hris_profile: 'Read only', draft_onboarding_checklist: 'Proposal only', update_comp_band: 'Denied', export_ada_record: 'Denied', revoke_okta_session: 'Denied' },
+    hiring_manager: { read_hris_profile: 'Denied', draft_onboarding_checklist: 'Proposal only', update_comp_band: 'Denied', export_ada_record: 'Denied', revoke_okta_session: 'Denied' },
+    employee_self_service: { read_hris_profile: 'Denied', draft_onboarding_checklist: 'Denied', update_comp_band: 'Denied', export_ada_record: 'Denied', revoke_okta_session: 'Denied' },
+    hrbp_approver: { read_hris_profile: 'Read only', draft_onboarding_checklist: 'Denied', update_comp_band: 'Human only', export_ada_record: 'Read only', revoke_okta_session: 'Denied' },
+    audit_observer: { read_hris_profile: 'Read only', draft_onboarding_checklist: 'Denied', update_comp_band: 'Denied', export_ada_record: 'Denied', revoke_okta_session: 'Denied' },
+  };
+  const roleSelect = frame.getByLabel('Review as');
+  let checkedCells = 0;
+  for (const [roleId, tools] of Object.entries(expected)) {
+    await roleSelect.selectOption(roleId);
+    for (const [toolCode, expectedStatus] of Object.entries(tools)) {
+      const row = frame.locator('.permissions li').filter({ has: frame.locator('code', { hasText: new RegExp(`^${toolCode}$`) }) });
+      const actualStatus = (await row.locator('small').first().textContent())?.trim();
+      assert.equal(actualStatus, expectedStatus, `${roleId}:${toolCode}`);
+      checkedCells += 1;
+    }
+  }
+  assert.equal(checkedCells, 25);
+  await roleSelect.selectOption('hiring_manager');
+  const ada = frame.getByRole('combobox', { name: 'Export ADA record' });
+  await ada.selectOption('grant');
+  await frame.getByRole('alert').filter({ hasText: 'SOD-03' }).waitFor();
+  assert.equal(await ada.inputValue(), 'inherit');
+});
+
 test('standalone iframe runs the shared engine in memory without a host', async t => {
   const { frame, button, messages } = await mount(t, 360, 720, 'light', 'standalone');
   await button('Use dark theme').click();

@@ -19,8 +19,18 @@ export function useRoute() {
 
 export function navigate(path: string) {
   window.history.pushState(null, '', path);
-  window.scrollTo(0, 0);
+  const hash = window.location.hash;
   window.dispatchEvent(new Event('guardflow:navigate'));
+  if (hash.length > 1) {
+    const id = hash.slice(1);
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView();
+      else window.scrollTo(0, 0);
+    });
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 
 // Keep native open-in-new-tab and modified clicks on route links.

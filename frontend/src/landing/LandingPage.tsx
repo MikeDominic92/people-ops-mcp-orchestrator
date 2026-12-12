@@ -80,9 +80,20 @@ function Pitch({ theme, text, spans }: { theme: Prefs['theme']; text: string; sp
   const stage = useRef<HTMLDivElement>(null);
   const [showStage, setShowStage] = useState(false);
   useEffect(() => {
-    // Keep the whole Three.js chunk off the network until motion is useful.
+    // Keep the whole Three.js chunk off the network when motion is reduced or WebGL2 is unavailable.
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setShowStage(!motion.matches);
+    const hasWebGL2 = () => {
+      try {
+        const probe = document.createElement('canvas');
+        const gl = probe.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
+        if (!gl) return false;
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const sync = () => setShowStage(!motion.matches && hasWebGL2());
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
         sync();

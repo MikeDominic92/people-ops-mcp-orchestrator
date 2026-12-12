@@ -159,6 +159,27 @@ test('reduced motion loads dedicated stage stills without requesting Three.js', 
   expect(downloads).toEqual([]);
 });
 
+test('missing WebGL2 loads dedicated stage stills without requesting Three.js', async ({ page }) => {
+  const downloads = stageRequests(page);
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...args: unknown[]) {
+      if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') return null;
+      return (orig as (this: HTMLCanvasElement, t: string, ...a: unknown[]) => unknown).call(this, type, ...args);
+    } as typeof orig;
+  });
+  await boot(page, '/');
+  const stage = page.locator('#privacy-stage');
+  await stage.scrollIntoViewIfNeeded();
+  const still = stage.locator('img[data-stage-state="static"]');
+  await expect(still).toBeInViewport();
+  await expect(still).toHaveAttribute('src', '/media/kinetic-stage-fallback.webp');
+  await still.evaluate((img: HTMLImageElement) => img.decode());
+  expect(await still.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(stage.locator('canvas')).toHaveCount(0);
+  expect(downloads).toEqual([]);
+});
+
 for (const path of ['/console', '/?view=pii']) {
   test(`${path} opens only the console and keeps one utility link`, async ({ page }) => {
     const downloads = stageRequests(page);
