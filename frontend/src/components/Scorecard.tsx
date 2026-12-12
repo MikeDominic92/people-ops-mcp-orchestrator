@@ -1,16 +1,17 @@
-import { CategoryTable, ClaimList } from './Claims';
+import { CategoryTable, ClaimList, EVAL_TITLE } from './Claims';
 import { Dialog } from './Dialog';
 
 export function Scorecard({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title="50/50 Eval Scorecard" testId="scorecard">
+    <Dialog open={open} onClose={onClose} title={EVAL_TITLE} testId="scorecard">
       <p>
-        These figures come from the Python eval gate in <code>evals/run_eval.py</code>, which runs 50 golden cases against the
-        real FastAPI services on a fresh SQLite database. The same numbers sit in <code>claims.json</code>, <code>golden/results.json</code>,
-        and the README, and a pytest check fails if any copy drifts.
+        Each golden test compares GuardFlow's response to the expected outcome for a synthetic HR case.
+        PII recall measures how much personal information the firewall found. Unauthorized writes measure how often a
+        prohibited change went through.
       </p>
       <ClaimList />
       <CategoryTable />
+      <p className="muted small">These results come from <code>claims.json</code> and cover the test cases only.</p>
     </Dialog>
   );
 }
