@@ -73,6 +73,7 @@ export function checkPermission(overrides: Overrides, role: Role, tool: ToolName
   const proposed = withOverride(overrides, { role, tool, override: 'grant' });
   // A write always requires a human, including when the role also lacks scope.
   const verdict = mode === 'write' ? 'BLOCKED_WRITE_REQUIRES_HUMAN'
+    : String(call.verdict) === 'BLOCKED_SOD' ? 'BLOCKED_SOD'
     : !allowed ? 'BLOCKED_RBAC' : mode === 'propose_only' ? 'PROPOSE_ONLY' : 'ALLOW_READ_ONLY';
   return {
     role, tool, mode, effective: held, allowed, verdict, policy_rule: call.policy_rule,
