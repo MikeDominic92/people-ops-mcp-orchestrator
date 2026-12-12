@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { boot, go, guard, openUtility, setTheme, settled, VIEW_KEYS } from './helpers';
 
@@ -6,20 +7,29 @@ const VIEWPORTS = [
   [768, 1024], [1024, 768], [1440, 900], [1920, 1080],
 ] as const;
 
-async function checkLayout(page: Page, state: string) {
+async function checkLayoutAndAccessibility(page: Page, state: string) {
   const { scrollWidth, innerWidth } = await page.evaluate(async () => {
     await document.fonts.ready;
     return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth };
   });
   expect.soft(scrollWidth, `${state} document width`).toBeLessThanOrEqual(innerWidth);
 
+  const controls = page.getByRole('button').or(page.getByRole('link')).or(page.getByRole('tab'));
+  // Some visible labels have their own font size, including aria-hidden rail text.
+  const labels = controls
+    .or(page.locator('.rail-short, .rail-badge, .queue-row-id, .perm-sub, .stage-title, .decision-label'))
+    .filter({ visible: true });
+  const smallLabels = await labels.evaluateAll((elements) => elements.flatMap((el) => {
+    const fontSize = parseFloat(getComputedStyle(el).fontSize);
+    if (fontSize >= 11.9) return []; // Allow subpixel rounding at 12px.
+    const name = el.getAttribute('data-testid') ?? el.getAttribute('aria-label') ?? el.textContent?.trim();
+    return [{ name, className: el.className, fontSize }];
+  }));
+  expect.soft(smallLabels, `${state} control labels smaller than 12px`).toEqual([]);
+
   if (innerWidth <= 768) {
-    const controls = page.getByRole('button')
-      .or(page.getByRole('link'))
-      .or(page.getByRole('tab'))
-      .or(page.getByRole('radio'))
-      .filter({ visible: true });
-    const undersized = await controls.evaluateAll((elements) => elements.flatMap((el) => {
+    const targets = controls.or(page.getByRole('radio')).filter({ visible: true });
+    const undersized = await targets.evaluateAll((elements) => elements.flatMap((el) => {
       const radio = el.matches('input[type="radio"], [role="radio"]');
       const target = radio ? el.closest('label') ?? el : el;
       const { width, height } = target.getBoundingClientRect();
@@ -29,6 +39,11 @@ async function checkLayout(page: Page, state: string) {
     }));
     expect.soft(undersized, `${state} touch targets smaller than 44×44px`).toEqual([]);
   }
+
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect.soft(violations, `${state} axe WCAG 2.2 AA violations`).toEqual([]);
 }
 
 async function checkDecisionBar(page: Page) {
@@ -40,6 +55,8 @@ async function checkDecisionBar(page: Page) {
   const box = await submit.boundingBox();
   expect.soft(box!.y).toBeGreaterThanOrEqual(0);
   expect.soft(box!.y + box!.height, 'Bottom of Record decision before scrolling').toBeLessThanOrEqual(900);
+  const bar = await decision.boundingBox();
+  expect.soft(bar!.y + bar!.height, 'Bottom of decision bar before scrolling').toBeLessThanOrEqual(900);
 
   // The desk renders the withheld values as .egress-card items under "Withheld from external AI".
   const withheld = /\bWithheld from (?:the|external) AI\b/i;
@@ -49,7 +66,6 @@ async function checkDecisionBar(page: Page) {
     .or(page.getByText(withheld))
     .filter({ visible: true });
   // The composer below the case also mentions withheld values. Only intersecting boxes overlap.
-  const bar = await decision.boundingBox();
   const overlaps = await content.evaluateAll((elements, bar) => elements.flatMap((el) => {
     const { left, right, top, bottom } = el.getBoundingClientRect();
     const width = Math.min(right, bar.x + bar.width) - Math.max(left, bar.x);
@@ -62,19 +78,19 @@ async function checkDecisionBar(page: Page) {
 async function checkFaults(page: Page) {
   const bar = page.getByTestId('pii-fault-bar');
   const demos = bar.getByRole('button');
-  await expect(demos).toHaveCount(4);
+  await expect(demos).toHaveCount(5);
   for (const demo of await demos.all()) {
     const name = await demo.innerText();
     await demo.click();
     await expect(bar.getByRole('button', { pressed: true })).toHaveText(name);
     await settled(page);
-    await checkLayout(page, name);
+    await checkLayoutAndAccessibility(page, name);
   }
 }
 
 for (const [width, height] of VIEWPORTS) {
   for (const theme of ['light', 'dark'] as const) {
-    test(`${width}x${height} ${theme} layout and browser health`, async ({ page, baseURL }) => {
+    test(`${width}x${height} ${theme} layout, accessibility and browser health`, async ({ page, baseURL }) => {
       const health = guard(page, baseURL!);
       // The shared guard checks HTTP errors. A network failure can have no response at all.
       const origin = new URL(baseURL!).origin;
@@ -93,14 +109,14 @@ for (const [width, height] of VIEWPORTS) {
       // Measure the initial case before any navigation or focus change can scroll it.
       await expect(page.getByTestId('decision-form').getByRole('radio')).toHaveCount(3);
       await settled(page, 'composer-preview', 'workflow-prompt');
-      await checkLayout(page, 'workflows');
+      await checkLayoutAndAccessibility(page, 'workflows');
       if (width === 1440 && height === 900) await checkDecisionBar(page);
 
       for (const view of VIEW_KEYS) {
         if (view === 'workflows') continue;
         await go(page, view);
         if (view === 'pii') await settled(page);
-        await checkLayout(page, view);
+        await checkLayoutAndAccessibility(page, view);
         if (view === 'pii') await checkFaults(page);
       }
 
@@ -108,7 +124,7 @@ for (const [width, height] of VIEWPORTS) {
       const panel = page.getByTestId('utility-panel');
       await expect(panel.getByRole('link')).toBeVisible();
       await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
-      await checkLayout(page, 'Lab and state');
+      await checkLayoutAndAccessibility(page, 'Lab and state');
       expect(failed, 'Failed local requests').toEqual([]);
       health.assertClean();
     });
