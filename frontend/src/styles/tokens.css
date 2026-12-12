@@ -15,6 +15,8 @@
   --topbar-h: 60px;
   --rail-w: 216px;
   --queue-w: 304px;
+  --target-mobile: 44px;
+  --glass-filter: blur(20px) saturate(165%);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --dur: 150ms;
   --dur-base: 200ms;
@@ -55,7 +57,6 @@
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 12px -2px rgba(15, 40, 60, 0.06);
   --shadow-raised: 0 1px 2px rgba(16, 24, 40, 0.05), 0 12px 32px -8px rgba(15, 40, 60, 0.14);
   --shadow-press: 0 1px 1px rgba(16, 24, 40, 0.06);
-  --glass-tint: color-mix(in srgb, var(--surface) 80%, transparent);
   --scrim: rgba(11, 19, 25, 0.45);
 }
 
@@ -96,6 +97,5 @@
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --shadow-press: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  --glass-tint: color-mix(in srgb, var(--surface) 78%, transparent);
   --scrim: rgba(3, 8, 12, 0.6);
 }
