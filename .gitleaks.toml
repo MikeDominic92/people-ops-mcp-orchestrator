@@ -1,0 +1,23 @@
+title = "GuardFlow gitleaks configuration (extends default ruleset)"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exclude third-party dependencies and generated build/test directories"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)dist/''',
+  '''(^|/)test-results/''',
+  '''(^|/)playwright-report/''',
+]
+
+[[allowlists]]
+description = "Synthetic RFC-2606 demo webhook idempotency strings in GuardFlow seed profiles"
+paths = [
+  '''(^|/)profiles/.*\.json$''',
+  '''(^|/)frontend/src/data/profiles\.json$''',
+]
+regexes = [
+  '''"sample_webhook_idempotency_key":\s*"[a-z0-9-]+-20261207"''',
+]
