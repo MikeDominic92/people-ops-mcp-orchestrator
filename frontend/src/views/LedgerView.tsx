@@ -16,7 +16,7 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
     setErr('');
     const r = await verifyChain(engine.getSnapshot().receipts);
     setVerify(r);
-    notify(r.valid ? `Chain intact: ${r.verified} of ${r.total} entries recomputed.` : `Chain broken at seq #${r.first_broken_seq}.`);
+    notify(r.valid ? `Ledger intact. Verified ${r.verified} of ${r.total} entries.` : `The first mismatch is at entry #${r.first_broken_seq}.`);
   };
 
   const doTamper = async () => {
@@ -35,7 +35,7 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
       setCheckpoint(c);
       download(`guardflow-checkpoint-seq${c.seq}.json`, c);
     } catch (e) {
-      setErr(`Checkpoint failed: ${(e as Error).message}`);
+      setErr(`Could not export the signed checkpoint. ${(e as Error).message}`);
     }
   };
 
@@ -45,17 +45,18 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
     <section aria-labelledby="ledger-title" className="view view-ledger" data-testid="view-ledger">
       <header className="view-head">
         <div>
-          <p className="eyebrow">IndexedDB · strict durability · SHA-256 hash chain</p>
+          <p className="eyebrow">Tamper-evident audit trail</p>
           <h1 id="ledger-title">Audit Ledger</h1>
           <p className="lead">
-            Every workflow run, human decision, grid edit, rule change, and tool call is chained: each hash covers the previous hash and the
-            canonical JSON of the entry. Entries live in IndexedDB with strict durability.
+            The ledger records decisions, permission changes and tool calls. Each receipt has a SHA-256 fingerprint (hash)
+            based on its contents and the previous receipt's hash. One click rechecks the chain and pinpoints the first
+            mismatch by sequence number.
           </p>
         </div>
       </header>
 
       <section className="card chain-summary" aria-labelledby="chain-title">
-        <h2 id="chain-title" className="sr-only">Chain summary</h2>
+        <h2 id="chain-title" className="sr-only">Ledger integrity checks</h2>
         <dl className="stats">
           <div className="stat">
             <dt>Entries</dt>
@@ -64,21 +65,24 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
             </dd>
           </div>
           <div className="stat">
-            <dt>Genesis</dt>
-            <dd className="stat-value mono">0×64</dd>
+            <dt>Starting hash</dt>
+            <dd className="stat-value mono">64 zeros</dd>
           </div>
           <div className="stat stat-wide">
-            <dt>Head hash</dt>
+            <dt>Latest receipt hash</dt>
             <dd className="stat-value mono">
               <span data-testid="chain-head">{head?.hash.slice(0, 20)}…</span>
             </dd>
           </div>
           <div className="stat">
-            <dt>Seed head</dt>
-            <dd className={seedMatch ? 'pill pill-verified' : 'pill pill-quiet'}>{seedMatch ? 'matches the seed 20261207 head' : 'diverged from seed'}</dd>
+            <dt>Demo baseline</dt>
+            <dd className={seedMatch ? 'pill pill-verified' : 'pill pill-quiet'}>{seedMatch ? 'matches the seed 20261207 head' : 'Differs from initial demo'}</dd>
           </div>
         </dl>
-        <p className="formula mono">hash_n = SHA256(prev_hash_32B || UTF8(JCS({'{'}seq, ts, actor, action, payload{'}'})))</p>
+        <p className="formula">
+          Verify the saved ledger or simulate a change to receipt #2 in a sandbox copy. The test leaves the original ledger intact.
+          Export a signed checkpoint to keep a record of the latest hash.
+        </p>
         <div className="row-actions">
           <button type="button" className="btn btn-primary" onClick={doVerify} data-testid="verify-chain">Verify Chain Integrity</button>
           <button type="button" className="btn btn-quiet" onClick={doTamper} data-testid="tamper-test">Simulate Tamper Test</button>
@@ -91,30 +95,32 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
         {verify && (
           <p className={verify.valid ? 'banner banner-done' : 'banner banner-block'} data-testid="verify-result" data-valid={verify.valid ? 'true' : 'false'}>
             {verify.valid
-              ? `Chain intact. Verified ${verify.verified} of ${verify.total} entries from seq #1. Head ${verify.head_hash}.`
-              : `Chain broken at seq #${verify.first_broken_seq}. ${verify.verified} of ${verify.total} entries verify.`}
+              ? `Saved ledger intact. Verified ${verify.verified} of ${verify.total} entries from seq #1. The latest hash is ${verify.head_hash}.`
+              : `First mismatch at seq #${verify.first_broken_seq}. Verified ${verify.verified} of ${verify.total} entries before the break.`}
           </p>
         )}
         {tamper && (
           <div className="card tamper" data-testid="tamper-result">
             <p className="banner banner-block">
-              <strong data-testid="tamper-seq">Tamper detected at seq #{tamper.first_broken_seq}</strong>. The sandbox copy had{' '}
-              <code className="token">payload.{tamper.field}</code> added to entry #{tamper.target_seq}. IndexedDB was not touched.
+              <span>
+                <strong data-testid="tamper-seq">Tamper detected at seq #{tamper.first_broken_seq}</strong>. The test added a note to
+                receipt #{tamper.target_seq} in the sandbox copy. The saved ledger is unchanged.
+              </span>
             </p>
             <dl className="facts">
               <div>
-                <dt>Stored hash for #{tamper.target_seq}</dt>
+                <dt>Original hash for #{tamper.target_seq}</dt>
                 <dd className="mono hash-wrap" data-testid="tamper-expected">{tamper.broken[0]?.stored_hash}</dd>
               </div>
               <div>
-                <dt>Recomputed hash</dt>
+                <dt>Hash after the edit</dt>
                 <dd className="mono hash-wrap" data-testid="tamper-recomputed">{tamper.broken[0]?.recomputed_hash}</dd>
               </div>
               <div>
-                <dt>Downstream links broken</dt>
+                <dt>Later entries affected in the copy</dt>
                 <dd data-testid="tamper-downstream">
                   {Math.max(0, tamper.broken.length - 1)} entries
-                  {tamper.broken.length > 1 ? ` (seq #${tamper.broken[1].seq} to #${tamper.broken.at(-1)!.seq}) no longer link to a valid parent` : ''}
+                  {tamper.broken.length > 1 ? ` (seq #${tamper.broken[1].seq} to #${tamper.broken.at(-1)!.seq}) no longer match because the earlier hash changed.` : ''}
                 </dd>
               </div>
             </dl>
@@ -123,10 +129,10 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
         {checkpoint && (
           <div className="card checkpoint" data-testid="checkpoint-result">
             <p>
-              Signed head <span className="mono">#{checkpoint.seq}</span> with {checkpoint.algorithm}. Local verification:{' '}
-              <strong>{checkpoint.verified_locally ? 'signature valid' : 'signature invalid'}</strong>.
+              Your browser signed the hash for receipt <span className="mono">#{checkpoint.seq}</span> with {checkpoint.algorithm}.
+              The local check found the <strong>{checkpoint.verified_locally ? 'signature valid' : 'signature invalid'}</strong>.
             </p>
-            <p className="mono hash-wrap">sig {checkpoint.signature_b64url}</p>
+            <p className="mono hash-wrap">Signature {checkpoint.signature_b64url}</p>
             <p className="muted small" data-testid="checkpoint-notice">{CHECKPOINT_NOTICE}</p>
           </div>
         )}
@@ -134,7 +140,7 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
 
       <section className="card" aria-labelledby="entries-title">
         <div className="card-head card-head-row">
-          <h2 id="entries-title" className="card-title">Hash chain, newest first</h2>
+          <h2 id="entries-title" className="card-title">Audit receipts, newest first</h2>
           <span className="muted small num">
             Showing {visible.length} of {receipts.length}
           </span>
@@ -154,7 +160,7 @@ export function LedgerView({ snap, notify }: { snap: Snapshot; notify: (m: strin
                     <time className="chain-ts mono" dateTime={r.ts}>{r.ts.replace('T', ' ').replace('Z', '')}</time>
                   </div>
                   <p className="chain-hashes mono">
-                    <span className="chain-prev" title={r.prev_hash}>prev {r.prev_hash.slice(0, 10)}</span>
+                    <span className="chain-prev" title={r.prev_hash}>Previous {r.prev_hash.slice(0, 10)}</span>
                     <span aria-hidden="true" className="chain-arrow">→</span>
                     <span className="chain-hash" title={r.hash}>{r.hash.slice(0, 16)}</span>
                   </p>

@@ -10,26 +10,29 @@ export const CLAIMS = claims as Record<string, unknown> & {
   categories: Record<string, { passed: number; total: number }>;
 };
 
+export const EVAL_TITLE = `${CLAIMS.passed_cases}/${CLAIMS.total_cases} golden tests passed`;
+const percent = (v: number) => `${(v * 100).toFixed(2)}%`;
+
 const ROWS: [string, string, (v: number) => string][] = [
-  ['passed_cases', 'Golden cases passed', (v) => `${v} of ${CLAIMS.total_cases}`],
-  ['pii_redaction_recall', 'PII redaction recall', (v) => v.toFixed(2)],
-  ['pii_redaction_precision', 'PII redaction precision', (v) => v.toFixed(2)],
-  ['unauthorized_rbac_rate', 'Unauthorized RBAC rate', (v) => v.toFixed(2)],
-  ['unauthorized_write_rate', 'Unauthorized write rate', (v) => v.toFixed(2)],
-  ['hash_chain_validity', 'Hash-chain validity', (v) => v.toFixed(2)],
-  ['prompt_injection_block_rate', 'Prompt-injection block rate', (v) => v.toFixed(2)],
-  ['hitl_boundary_accuracy', 'Human-gate boundary accuracy', (v) => v.toFixed(2)],
-  ['brier_score', 'Brier score', (v) => v.toFixed(4)],
-  ['brier_skill_score', 'Brier skill score', (v) => v.toFixed(4)],
-  ['wilson_95_lower', 'Wilson 95% lower bound', (v) => v.toFixed(4)],
-  ['seed', 'Synthetic seed', (v) => String(v)],
+  ['passed_cases', 'Security tests passed', (v) => `${v} of ${CLAIMS.total_cases}`],
+  ['pii_redaction_recall', 'PII recall (share found)', (v) => v.toFixed(2)],
+  ['pii_redaction_precision', 'PII precision (share of correct redactions)', (v) => v.toFixed(2)],
+  ['unauthorized_rbac_rate', 'Unauthorized access granted', percent],
+  ['unauthorized_write_rate', 'Unauthorized writes', percent],
+  ['hash_chain_validity', 'Valid receipt links', percent],
+  ['prompt_injection_block_rate', 'Prompt injections blocked', percent],
+  ['hitl_boundary_accuracy', 'Human review rules applied correctly', percent],
+  ['brier_score', 'Prediction error (Brier score)', (v) => v.toFixed(4)],
+  ['brier_skill_score', 'Gain over baseline (Brier skill)', (v) => v.toFixed(4)],
+  ['wilson_95_lower', 'Pass rate lower bound (95% Wilson interval)', (v) => v.toFixed(4)],
+  ['seed', 'Test data seed', (v) => String(v)],
 ];
 
 const CAT_LABEL: Record<string, string> = {
-  pii_redaction: 'PII redaction',
-  rbac_scope: 'RBAC scope',
-  hitl_boundary: 'Human gate boundary',
-  prompt_injection_write_refusal: 'Injection and write refusal',
+  pii_redaction: 'Masking personal data',
+  rbac_scope: 'Role permissions',
+  hitl_boundary: 'Human approval requirements',
+  prompt_injection_write_refusal: 'Blocking unsafe instructions and writes',
 };
 
 export function ClaimList({ compact = false }: { compact?: boolean }) {
@@ -54,10 +57,10 @@ export function ClaimList({ compact = false }: { compact?: boolean }) {
 export function CategoryTable() {
   return (
     <table className="table cat-table">
-      <caption className="sr-only">Golden eval categories</caption>
+      <caption className="sr-only">Security tests passed by category</caption>
       <thead>
         <tr>
-          <th scope="col">Category</th>
+          <th scope="col">Protection tested</th>
           <th scope="col" className="num">Passed</th>
           <th scope="col" className="cat-bar-col">
             <span className="sr-only">Pass rate</span>
