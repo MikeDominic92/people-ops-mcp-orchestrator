@@ -24,6 +24,11 @@ export function WorkflowsView({ snap, profile, runs, selectedRunId, onSelect, fo
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    // Keep the initial case and its receipt in view when a decision reorders the queue.
+    if (run && run.id !== selectedRunId) onSelect(run.id);
+  }, [run, selectedRunId, onSelect]);
+
+  useEffect(() => {
     if (focusSignal > 0) heading.current?.focus();
   }, [focusSignal, selectedRunId]);
 
@@ -324,7 +329,7 @@ function DecisionForm({ run, notify }: { run: WorkflowRun; notify: (m: string) =
       <fieldset className="decision-set">
         <legend className="decision-legend">
           <span className="decision-legend-title">Your decision</span>
-          <span className="decision-legend-hint">One case at a time, signed by a person</span>
+          <span className="decision-legend-hint">One case at a time, signed by Elena Vance (HRBP Approver)</span>
         </legend>
         <div className="decision-options">
           {DECISIONS.map(({ v, label, hint, tone, Icon }) => (
@@ -372,7 +377,7 @@ function DecisionRecord({ d }: { d: HumanDecision }) {
         </div>
         <div>
           <dt>Reviewer role</dt>
-          <dd>{d.reviewer.replace(/_/g, ' ')}</dd>
+          <dd>{d.reviewer === 'hrbp_approver' ? 'Elena Vance · HRBP Approver (elena.vance@hrbp.invalid)' : d.reviewer.replace(/_/g, ' ')}</dd>
         </div>
         {d.notes && (
           <div>
