@@ -50,10 +50,19 @@ h1,
 h2,
 h3 {
   font-weight: 650;
-  letter-spacing: -0.015em;
   text-wrap: balance;
   color: var(--ink);
   margin: 0;
+}
+
+h1,
+h2,
+h3,
+.strip-name,
+.card-title,
+.queue-row-title {
+  letter-spacing: 0;
+  word-spacing: normal;
 }
 
 h1 {
@@ -211,7 +220,6 @@ h3 {
 .strip-name {
   font-size: 17px;
   font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 .strip-tag {
@@ -220,7 +228,7 @@ h3 {
   border-radius: var(--r-pill);
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font: 600 11.5px var(--font-heading);
+  font: 600 12px var(--font-heading);
   letter-spacing: 0.02em;
 }
 
@@ -429,7 +437,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font: 700 11.5px var(--font-heading);
+  font: 700 12px/1 var(--font-heading);
   background: var(--sunken);
   color: var(--muted);
   border: 1px solid var(--line);
@@ -563,7 +571,6 @@ h3 {
   gap: 8px;
   font-size: 15.5px;
   font-weight: 650;
-  letter-spacing: -0.015em;
   margin-bottom: 12px;
 }
 
@@ -595,7 +602,7 @@ h3 {
   border-radius: var(--r-pill);
   background: var(--sunken);
   color: var(--ink);
-  font: 700 11.5px var(--font-heading);
+  font: 700 12px var(--font-heading);
   letter-spacing: 0;
 }
 
@@ -1863,7 +1870,7 @@ h3 {
   border-radius: 50%;
   background: var(--accent-soft);
   color: var(--accent-ink);
-  font: 700 11.5px var(--font-heading);
+  font: 700 12px var(--font-heading);
 }
 
 .checklist-meta {
@@ -2091,7 +2098,7 @@ h3 {
   background: var(--surface);
   border: 1px solid var(--line);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0;
 }
 
@@ -2161,13 +2168,12 @@ h3 {
 }
 
 .queue-row-id {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .queue-row-title {
   font: 600 14px/1.35 var(--font-heading);
-  letter-spacing: -0.01em;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -2198,7 +2204,15 @@ h3 {
 }
 
 /* ------------------------------------------------------------------ PII Lab */
-.pii-fault-bar,
+.pii-fault-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 .pii-exec-banner,
 .claim-chip-row {
   display: flex;
@@ -2223,21 +2237,40 @@ h3 {
   color: var(--accent-ink);
 }
 
-.fault-btn {
+/* The lab also renders these controls as small buttons in an inline grid. */
+.fault-btn,
+[data-testid='pii-fault-bar'] .btn {
+  flex: 1 1 8.5rem;
   min-width: var(--target-mobile);
   min-height: var(--target-mobile);
   max-width: 100%;
-  padding: 8px 12px;
+  padding: 8px 10px;
+  border-color: color-mix(in srgb, var(--peer-line) 75%, var(--line-strong));
   font: 600 13px/1.35 var(--font-heading);
   white-space: normal;
-  overflow-wrap: anywhere;
+  text-wrap: balance;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
-.fault-btn:hover:not(:disabled),
-.fault-btn[aria-pressed='true'] {
-  border-color: var(--block-line);
-  background: var(--block-bg);
-  color: var(--block-ink);
+/* Use two balanced rows when four buttons would leave the fifth on its own. */
+@container spine (max-width: 759px) {
+  .fault-btn {
+    flex-basis: max(8.5rem, 30%);
+  }
+}
+
+:is(.fault-btn, [data-testid='pii-fault-bar'] .btn):hover:not(:disabled, [aria-pressed='true']) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+:is(.fault-btn, [data-testid='pii-fault-bar'] .btn)[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .fault-btn:disabled {
@@ -2508,7 +2541,7 @@ h3 {
   display: block;
   font-weight: 400;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .tool-name {
@@ -2521,7 +2554,7 @@ h3 {
 .tool-mode {
   display: block;
   margin-top: 2px;
-  font: 500 11.5px var(--font-body);
+  font: 500 12px var(--font-body);
   color: var(--muted);
 }
 
@@ -2614,7 +2647,7 @@ h3 {
 }
 
 .perm-sub {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .cell-invalid {
@@ -2876,7 +2909,7 @@ h3 {
 
 .chain-ts {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -2895,7 +2928,7 @@ h3 {
 
 /* ------------------------------------------------------------------ Architecture */
 .pipeline {
-  display: block;
+  display: none;
   width: 100%;
   height: auto;
   max-width: 980px;
@@ -2922,7 +2955,7 @@ h3 {
 
 .pipe-num {
   fill: var(--on-accent);
-  font: 750 12.5px var(--font-heading);
+  font: 750 14px var(--font-heading);
 }
 
 .pipe-badge-gate + .pipe-num {
@@ -2931,12 +2964,12 @@ h3 {
 
 .pipe-title {
   fill: var(--ink);
-  font: 650 14px var(--font-heading);
+  font: 650 15px var(--font-heading);
 }
 
 .pipe-detail {
   fill: var(--muted);
-  font: 400 12.5px var(--font-body);
+  font: 400 14px var(--font-body);
 }
 
 .pipe-gate ~ .pipe-detail,
@@ -2960,6 +2993,17 @@ h3 {
   padding: 0;
   display: grid;
   gap: 8px;
+}
+
+/* Keep the 920-unit SVG's 14px labels above 12px after scaling and card padding. */
+@container spine (min-width: 840px) {
+  .pipeline {
+    display: block;
+  }
+
+  .pipeline-list {
+    display: none;
+  }
 }
 
 .pipeline-list li {
@@ -3442,7 +3486,7 @@ h3 {
 
   .rail-short {
     display: block;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.1;
   }
@@ -3453,13 +3497,12 @@ h3 {
 
   .rail-badge {
     position: absolute;
-    top: 3px;
-    right: 4px;
+    top: 2px;
+    right: 0;
     margin: 0;
     min-width: 18px;
-    height: 17px;
-    padding: 0 5px;
-    font-size: 10.5px;
+    height: 18px;
+    padding: 0 3px;
   }
 
   .strip {
@@ -3713,6 +3756,7 @@ h3 {
     flex: 1 1 auto;
   }
 
+  input,
   .input,
   .textarea,
   .select {
@@ -3921,7 +3965,7 @@ h3 {
   .stage-icon {
     width: 20px;
     height: 20px;
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .stage-icon svg {
@@ -3934,7 +3978,7 @@ h3 {
   }
 
   .stage-title {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.2;
   }
 
@@ -3980,10 +4024,6 @@ h3 {
   .toast-region {
     bottom: 66px;
   }
-
-  .pipeline {
-    display: none;
-  }
 }
 
 @media (max-width: 359px) {
@@ -3992,13 +4032,7 @@ h3 {
   }
 
   .decision-label {
-    font-size: 0.78rem;
-  }
-}
-
-@media (min-width: 601px) {
-  .pipeline-list {
-    display: none;
+    font-size: 12.5px;
   }
 }
 
