@@ -48,9 +48,16 @@ export function jcs(value: unknown): string {
   throw new Error(`JCS cannot encode ${typeof value}`);
 }
 
-/** Deterministic workspace HMAC key derived from the synthetic seed; stored non-extractable in IndexedDB. */
-export async function deriveWorkspaceKey(): Promise<CryptoKey> {
-  const raw = await crypto.subtle.digest('SHA-256', utf8(`guardflow-workspace-hmac:${SEED}`));
+export function isDeterministicSeedMode(): boolean {
+  if (typeof window === 'undefined' || !window.location || window.location.protocol === 'about:') return true;
+  return new URLSearchParams(window.location.search).get('seed') === String(SEED);
+}
+
+export async function deriveWorkspaceKey(opts?: { deterministic?: boolean }): Promise<CryptoKey> {
+  const deterministic = opts?.deterministic ?? isDeterministicSeedMode();
+  const raw = deterministic
+    ? await crypto.subtle.digest('SHA-256', utf8(`guardflow-workspace-hmac:${SEED}`))
+    : crypto.getRandomValues(new Uint8Array(32));
   return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 }
 

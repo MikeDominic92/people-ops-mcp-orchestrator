@@ -176,21 +176,49 @@ export function sanitizeRuleName(name: string): string {
   return name.toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'CUSTOM';
 }
 
+// One code unit in, zero or one out. Leave unrelated scripts and surrogate pairs
+// intact so mapped offsets use the same UTF-16 coordinates as textarea selections.
+const LOOKALIKES: Record<string, string> = {
+  А: 'A', а: 'a', В: 'B', С: 'C', с: 'c', Е: 'E', е: 'e', Н: 'H', І: 'I', і: 'i',
+  Ј: 'J', ј: 'j', К: 'K', к: 'k', М: 'M', О: 'O', о: 'o', Р: 'P', р: 'p', Ѕ: 'S',
+  ѕ: 's', Т: 'T', Х: 'X', х: 'x', У: 'Y', у: 'y', Ӏ: 'I', ӏ: 'l', ԁ: 'd', һ: 'h',
+  Α: 'A', α: 'a', Β: 'B', Ε: 'E', Ζ: 'Z', Η: 'H', Ι: 'I', ι: 'i', Κ: 'K', κ: 'k',
+  Μ: 'M', Ν: 'N', Ο: 'O', ο: 'o', Ρ: 'P', ρ: 'p', Τ: 'T', Υ: 'Y', Χ: 'X', χ: 'x',
+  Ϲ: 'C', ϲ: 'c', ν: 'v', ı: 'i', ſ: 's', K: 'K', ℓ: 'l',
+};
+
+function skeletonOf(text: string) {
+  const indexMap: number[] = [];
+  let skeleton = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (/[\u200b-\u200f\u2060\ufeff\u00ad\u034f\u061c]/.test(ch)) continue;
+    const code = text.charCodeAt(i);
+    if (code >= 0xff01 && code <= 0xff5e) skeleton += String.fromCharCode(code - 0xfee0);
+    else if (/[\u2010-\u2015\u2212]/.test(ch)) skeleton += '-';
+    else skeleton += LOOKALIKES[ch] ?? ch;
+    indexMap.push(i);
+  }
+  return { skeleton, indexMap };
+}
+
 export function findSpans(text: string, policy: Policy, rules: CustomRule[], errors: RuleError[] = []): Hit[] {
   const hits: Hit[] = [];
+  const { skeleton, indexMap } = skeletonOf(text);
   for (const det of DETECTORS) {
     if (!policy[det.kind]) continue;
     det.re.lastIndex = 0;
     let count = 0;
-    for (const m of text.matchAll(det.re)) {
+    for (const m of skeleton.matchAll(det.re)) {
       if (++count > MAX_MATCHES) break;
       let start = m.index ?? 0;
       let end = start + m[0].length;
       if (det.group && m.indices?.[det.group]) [start, end] = m.indices[det.group] as [number, number];
-      [start, end] = trimSpan(text, start, end);
+      [start, end] = trimSpan(skeleton, start, end);
       if (end <= start) continue;
-      if (det.validate && !det.validate(text.slice(start, end))) continue;
-      hits.push({ start, end, kind: det.kind });
+      if (det.validate && !det.validate(skeleton.slice(start, end))) continue;
+      // Include removed characters inside the match without consuming adjacent text.
+      hits.push({ start: indexMap[start], end: indexMap[end - 1] + 1, kind: det.kind });
     }
   }
   for (const rule of rules) {
@@ -202,15 +230,18 @@ export function findSpans(text: string, policy: Policy, rules: CustomRule[], err
     }
     const re = new RegExp(rule.pattern, 'g');
     let count = 0;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(text)) !== null) {
-      if (m[0].length === 0) {
-        re.lastIndex += 1; // empty-match guard: always make progress
-        if (re.lastIndex > text.length) break;
-        continue;
+    // Also honor literal Unicode custom rules on the original note.
+    for (const source of skeleton === text ? [skeleton] : [skeleton, text]) {
+      for (const m of source.matchAll(re)) {
+        if (!m[0].length) continue;
+        if (++count > MAX_MATCHES) break;
+        const end = m.index + m[0].length;
+        hits.push({
+          start: source === skeleton ? indexMap[m.index] : m.index,
+          end: source === skeleton ? indexMap[end - 1] + 1 : end,
+          kind: 'custom', rule: sanitizeRuleName(rule.name),
+        });
       }
-      if (++count > MAX_MATCHES) break;
-      hits.push({ start: m.index, end: m.index + m[0].length, kind: 'custom', rule: sanitizeRuleName(rule.name) });
     }
   }
   hits.sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start) || PRIORITY[a.kind] - PRIORITY[b.kind]);
@@ -226,7 +257,8 @@ export function findSpans(text: string, policy: Policy, rules: CustomRule[], err
 }
 
 // ------------------------------------------------------------------ normalization + tokens
-export function normalize(kind: SpanKind, value: string): string {
+export function normalize(kind: SpanKind, raw: string): string {
+  const { skeleton: value } = skeletonOf(raw);
   switch (kind) {
     case 'ssn':
     case 'pan':

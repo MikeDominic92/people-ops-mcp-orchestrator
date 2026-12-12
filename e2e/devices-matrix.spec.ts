@@ -122,6 +122,8 @@ for (const [width, height] of VIEWPORTS) {
 
       await openUtility(page);
       const panel = page.getByTestId('utility-panel');
+      await expect(panel.locator('a')).toHaveCount(1);
+      await expect(panel.getByRole('link')).toHaveAttribute('href', 'https://mikedominic-portfolio-26.netlify.app');
       await expect(panel.getByRole('link')).toBeVisible();
       await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
       await checkLayoutAndAccessibility(page, 'Lab and state');

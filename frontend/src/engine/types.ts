@@ -78,7 +78,7 @@ export type ToolName =
 
 export type CellOverride = 'grant' | 'revoke';
 
-export type McpVerdict = 'ALLOW_READ_ONLY' | 'BLOCKED_RBAC' | 'BLOCKED_WRITE_REQUIRES_HUMAN' | 'RATE_LIMITED';
+export type McpVerdict = 'ALLOW_READ_ONLY' | 'BLOCKED_RBAC' | 'BLOCKED_SOD' | 'BLOCKED_WRITE_REQUIRES_HUMAN' | 'RATE_LIMITED';
 
 export interface OtelSpan {
   trace_id: string;

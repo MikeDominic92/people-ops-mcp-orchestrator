@@ -1,22 +1,26 @@
 # Engineering Decisions
 
-Each entry records what was chosen, what was turned down, and the test that holds the choice in place.
+D-01 through D-07 describe the current demo. D-08 and D-09 outline production work that remains unimplemented.
 
 ## D-01 Browser engine instead of a hosted API for the public demo
 
 **Chosen:** the whole pipeline runs in the page (Web Worker, WebCrypto, IndexedDB). The FastAPI service stays in the repo as the reference backend.
 
-**Rejected:** a hosted FastAPI instance behind the demo. It adds a server to keep alive, a cold start in front of a reviewer, and an egress path for whatever someone pastes into the box. A static build with `connect-src 'self'` cannot leak by construction.
+**Rejected:** a hosted FastAPI instance behind the demo. It adds a server to keep alive, a cold start in front of a reviewer, and an egress path for whatever someone pastes into the box. The static build limits connections to its own origin with `connect-src 'self'`.
 
 **Held by:** `flagship.spec.ts` guard (any cross-origin request, any `/api/*` call, or any HTTP 400+ fails the test).
 
-## D-02 HMAC tokens instead of counter tokens
+## D-02 Workspace HMAC tokens
 
-**Chosen:** `TYPE_<base32(HMAC-SHA256(workspaceKey, TYPE:normalized))[:12]>`. Values are normalized first (digits only for SSN and cards, upper-case compact IBAN, lower-case email), so `123-45-6789` and `123 45 6789` share a token.
+Interactive sessions generate a random 256-bit key with `crypto.getRandomValues`. WebCrypto imports the key as a non-extractable HMAC-SHA-256 signing key. The console stores it as `workspace-hmac` in IndexedDB so a reload preserves joins. The landing mirror keeps its own key in memory for the session. Resetting the console deletes its key.
 
-**Rejected:** `[EMP_EMAIL_001]` style counters, which the backend still uses. They number by order of appearance, so the same person gets different tokens in different turns. Also rejected: random UUIDs, which are stable only if you keep a lookup table, and that table is the PII.
+The browser signs `TYPE:normalized` and uses the first 12 Base32 characters of the digest after the type prefix. A Unicode skeleton removes invisible characters and folds fullwidth ASCII, dash variants and common lookalikes. Detectors validate that skeleton and map matches to the original note. Formatting variants such as `123-45-6789` and `123 45 6789` share a token. SSNs have structural validation. Payment cards and IBANs have Luhn and Mod-97 checksums.
 
-**Held by:** the PII lab test (same SSN in two notes, same token) and the cross-language check that Python's `ssn_token()` in `scripts/generate_svg_diagram.py` matches the browser.
+The public seed would let anyone precompute tokens for guessed values. Use `?seed=20261207` only for deterministic CI and synthetic examples. Node and the sandboxed `about:srcdoc` host also use the reproducible key. The console stores this key separately as `workspace-hmac-seed`. Changing modes rebuilds the synthetic ledger and updates `seed_key_mode`. Export decisions before switching and import them in their original mode. An older, unmarked key under the interactive name is replaced on upgrade.
+
+The FastAPI reference backend assigns per-note counters to email addresses and employee IDs and uses category tokens for other fields. It does not maintain a reversible vault. A browser HMAC token supports equality checks within a workspace without storing a table of original values.
+
+`landing.spec.ts` and `flagship.spec.ts` cover context isolation, repeated values, reloads, legacy keys, mode changes and parity with the synthetic token in `docs/architecture.svg`.
 
 ## D-03 Worker with a hard timeout instead of main-thread regex
 
@@ -55,6 +59,14 @@ Each entry records what was chosen, what was turned down, and the test that hold
 **Rejected:** checking each entry against its stored neighbor. That style reports the break one entry late (at #3 when #2's payload changed) and cannot count how far the damage reaches.
 
 **Held by:** the ledger test (`Tamper detected at seq #2`, 63 downstream links) and an independent in-test recomputation of entry #1 straight from IndexedDB.
+
+## D-08 Local ONNX / GLiNER NER roadmap
+
+For production server or edge deployments, evaluate a local GLiNER named entity recognition model with ONNX Runtime. It could identify unstructured names, locations and sensitive phrases outside the configured rules without sending notes to a third-party API. Merge its spans with checksum and pattern matches before tokenization, then measure false positives and missed entities on held-out, multilingual cases. The current 50-case benchmark covers the deterministic rules only.
+
+## D-09 Ephemeral enclave Vault detokenization
+
+A production deployment could use per-tenant KMS-backed HMAC keys and a separate encrypted mapping for fields that must be restored. A short-lived enclave would release only the approved fields for one named destination after verifying the human approval, tenant, purpose and expiry. Deny expired or replayed approvals, discard plaintext when the transfer ends and record the decision without raw values. The demo has no detokenization path.
 
 ## Failure modes found while building
 

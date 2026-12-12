@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { navigate } from '../router';
 import { engine } from '../engine/store';
+import claims from '../data/claims.json';
 import { LabStateIcon } from './Icons';
 
 const OPEN_DURATION = 250;
@@ -9,7 +10,7 @@ const OPEN_EASE = 'cubic-bezier(0.22, 1.12, 0.36, 1)';
 const CLOSE_EASE = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const VIEWPORT_PAD = 12;
 const FOCUSABLE = '[data-lg-autofocus],:is(button,input,select,textarea):not(:disabled),[href],[tabindex]:not([tabindex="-1"])';
-const HUB_URL = 'https://6b1a2570c74087c2aa3ba576--mikedominic-portfolio-26.netlify.app/';
+const HUB_URL = 'https://mikedominic-portfolio-26.netlify.app';
 
 function prefersReducedMotion(): boolean {
   if (typeof document === 'undefined') return true;
@@ -301,11 +302,11 @@ export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
           <dl className="pop-facts" aria-label="Local engine telemetry">
             <div>
               <dt>Seed</dt>
-              <dd className="mono num">20261207</dd>
+              <dd className="mono num">{claims.seed}</dd>
             </div>
             <div>
               <dt>Verification</dt>
-              <dd className="num">50/50 · 0.00% leak</dd>
+              <dd className="num">{claims.passed_cases}/{claims.total_cases} evals passed</dd>
             </div>
             <div>
               <dt>Storage</dt>
@@ -314,7 +315,7 @@ export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
           </dl>
           <div className="pop-actions">
             <button type="button" className="pop-item" onClick={() => { close(); onScorecard(); }} data-testid="open-scorecard">
-              50/50 Eval Scorecard
+              {claims.passed_cases}/{claims.total_cases} Eval Scorecard
             </button>
             <button type="button" className="pop-item" onClick={() => { close(); onWalkthrough(); }} data-testid="open-walkthrough">
               Guided Walkthrough

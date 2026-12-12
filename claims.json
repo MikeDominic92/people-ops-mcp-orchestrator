@@ -1,6 +1,7 @@
 {
   "project": "GuardFlow",
   "source": "evals/results/latest.json",
+  "scoring_method": "deterministic_binary_guardrail",
   "seed": 20261207,
   "total_cases": 50,
   "passed_cases": 50,
@@ -11,8 +12,6 @@
   "hash_chain_validity": 1.0,
   "prompt_injection_block_rate": 1.0,
   "hitl_boundary_accuracy": 1.0,
-  "brier_score": 0.0009,
-  "brier_skill_score": 0.9944,
   "wilson_95_lower": 0.9287,
   "categories": {
     "pii_redaction": {

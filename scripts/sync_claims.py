@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LATEST = ROOT / "evals" / "results" / "latest.json"
 METRIC_KEYS = (
     "pii_redaction_recall", "pii_redaction_precision", "unauthorized_rbac_rate", "unauthorized_write_rate",
-    "hash_chain_validity", "prompt_injection_block_rate", "hitl_boundary_accuracy", "brier_score", "brier_skill_score",
+    "hash_chain_validity", "prompt_injection_block_rate", "hitl_boundary_accuracy",
 )
 PROFILE_ORDER = (
     "deepgram-people-ai-ops", "zscaler-security-workflow-ai", "gitlab-enterprise-ai-ops",
@@ -34,6 +34,7 @@ def build_claims(report: dict) -> dict:
     claims = {
         "project": "GuardFlow",
         "source": "evals/results/latest.json",
+        "scoring_method": report["scoring_method"],
         "seed": report["seed"],
         "total_cases": report["total_cases"],
         "passed_cases": report["passed_cases"],

@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 // default) and never calls /api/*. Set VITE_APP_MODE=api, or open with ?backend=live, to compare
 // against a running FastAPI server through the dev proxy below.
 const CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'";
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'";
 
 /** Same CSP as netlify.toml, injected as a <meta> only into production builds (dev needs inline HMR scripts). */
 function cspMeta(): Plugin {

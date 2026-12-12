@@ -1,7 +1,7 @@
 // GuardFlow browser engine state: two-tier persistence (localStorage prefs + IndexedDB ledger),
 // cross-tab sync over BroadcastChannel, and every mutating action appended to the receipt chain.
 import { DATA_STORES, STORES, dropLedger, openLedger, type DB, type RwTx, type StoreName } from './db';
-import { SEED, b64url, deriveWorkspaceKey, jcs, randomHex, sha256Hex, utf8 } from './crypto';
+import { SEED, b64url, deriveWorkspaceKey, isDeterministicSeedMode, jcs, randomHex, sha256Hex, utf8 } from './crypto';
 import { buildReceipt, verifyChain } from './ledger';
 import { DEFAULT_POLICY, validatePattern } from './pii-core';
 import { piiClient } from './piiClient';
@@ -100,7 +100,7 @@ class Engine {
   private chan: BroadcastChannel | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private calls: { role: Role; t: number }[] = [];
-  private booted = false;
+  private keyMode: 'seed' | 'random' | null = null;
   readonly session = new Map<string, string>();
 
   subscribe = (fn: () => void) => {
@@ -130,8 +130,13 @@ class Engine {
 
   // ---------------------------------------------------------------- boot + persistence
   async boot() {
-    if (this.booted) return;
-    this.booted = true;
+    const mode = isDeterministicSeedMode() ? 'seed' : 'random';
+    if (this.keyMode) {
+      // A client-side navigation can re-enter the console with a different query.
+      if (mode !== this.keyMode) window.location.reload();
+      return;
+    }
+    this.keyMode = mode;
     if (!globalThis.crypto?.subtle) {
       this.set({ status: 'error', error: 'WebCrypto is unavailable. Open GuardFlow over https or on localhost so SHA-256 and HMAC can run.' });
       return;
@@ -144,9 +149,7 @@ class Engine {
       await this.openDb();
       const key = await this.workspaceKey();
       piiClient.init(key);
-      const seeded = this.db ? await this.db.get('meta', 'seed') : undefined;
-      if (seeded?.value === SEED) await this.loadFromDb();
-      else await this.seedAll();
+      if (!(await this.loadFromDb())) await this.seedAll();
       if (!writePrefs(this.snap.prefs)) this.set({ notice: 'Browser storage is full or blocked. Changes stay in this tab only.' });
       this.set({ status: 'ready' });
     } catch (e) {
@@ -168,10 +171,24 @@ class Engine {
   }
 
   private async workspaceKey(): Promise<CryptoKey> {
-    const row = this.db ? await this.db.get('keys', 'workspace-hmac') : undefined;
-    if (row?.key) return row.key;
-    const key = await deriveWorkspaceKey();
-    if (this.db) await this.db.put('keys', { name: 'workspace-hmac', key, algorithm: 'HMAC-SHA-256' });
+    const deterministic = this.keyMode === 'seed';
+    const mode = deterministic ? 'seed' : 'random';
+    const name = deterministic ? 'workspace-hmac-seed' : 'workspace-hmac';
+    const db = this.db;
+    if (!db) return deriveWorkspaceKey({ deterministic });
+    // Older builds stored a public seed key under workspace-hmac without a mode.
+    const row = await db.get('keys', name);
+    if (row?.mode === mode) return row.key;
+    const key = await deriveWorkspaceKey({ deterministic });
+    // Recheck under the write lock in case two fresh tabs booted together.
+    const tx = db.transaction(['keys', 'meta'], 'readwrite');
+    const keys = tx.objectStore('keys');
+    const existing = await keys.get(name);
+    if (existing?.mode === mode) return existing.key;
+    await keys.put({ name, key, mode, algorithm: 'HMAC-SHA-256' });
+    const meta = tx.objectStore('meta');
+    if ((await meta.get('seed_key_mode'))?.value === mode) await meta.delete('seed_key_mode');
+    await tx.done;
     return key;
   }
 
@@ -182,7 +199,11 @@ class Engine {
     } else if (type === 'reset-done' || type === 'changed') {
       await this.enqueue(async () => {
         if (!this.db) await this.openDb();
-        await this.loadFromDb();
+        if (type === 'reset-done') piiClient.init(await this.workspaceKey());
+        if (!(await this.loadFromDb())) {
+          this.set({ notice: 'Another tab changed the workspace key mode. Reload to resume in this mode.' });
+          return;
+        }
         this.set({ prefs: readPrefs(), notice: type === 'reset-done' ? 'Another tab reset the demo. This tab reloaded the seeded state.' : this.snap.notice });
       });
     }
@@ -197,10 +218,14 @@ class Engine {
   }
 
   private async loadFromDb() {
-    if (!this.db) return;
+    if (!this.db) return false;
+    // Read mode and contents from one snapshot, including on peer notifications.
+    const tx = this.db.transaction(DATA_STORES);
+    const meta = tx.objectStore('meta');
+    if ((await meta.get('seed'))?.value !== SEED || (await meta.get('seed_key_mode'))?.value !== this.keyMode) return false;
     const [workflows, receipts, invocations, rbac, rules, head, count] = await Promise.all([
-      this.db.getAll('workflows'), this.db.getAll('receipts'), this.db.getAll('invocations'), this.db.getAll('rbac'),
-      this.db.getAll('rules'), this.db.get('meta', 'seed_head'), this.db.get('meta', 'seed_count'),
+      tx.objectStore('workflows').getAll(), tx.objectStore('receipts').getAll(), tx.objectStore('invocations').getAll(),
+      tx.objectStore('rbac').getAll(), tx.objectStore('rules').getAll(), meta.get('seed_head'), meta.get('seed_count'),
     ]);
     const overrides: Overrides = {};
     for (const r of rbac) overrides[r.key] = r.state;
@@ -213,12 +238,16 @@ class Engine {
       seedHead: String(head?.value ?? ''),
       seedCount: Number(count?.value ?? 0),
     });
+    return true;
   }
 
   /** Persist a batch in one strict-durability transaction, then notify other tabs. */
-  private async persist(write: (tx: RwTx) => void) {
+  private async persist(write: (tx: RwTx) => void, reseed = false) {
     if (!this.db) return;
     const tx = this.db.transaction([...STORES] as StoreName[], 'readwrite', { durability: 'strict' });
+    if (!reseed && (await tx.objectStore('meta').get('seed_key_mode'))?.value !== this.keyMode) {
+      throw new Error('Another tab changed the workspace key mode. Reload to resume in this mode.');
+    }
     write(tx);
     await tx.done;
     this.broadcast('changed');
@@ -312,9 +341,10 @@ class Engine {
       for (const w of workflows) void tx.objectStore('workflows').put(w);
       for (const r of DEFAULT_RULES) void tx.objectStore('rules').put(r);
       void tx.objectStore('meta').put({ key: 'seed', value: SEED });
+      void tx.objectStore('meta').put({ key: 'seed_key_mode', value: this.keyMode });
       void tx.objectStore('meta').put({ key: 'seed_head', value: head });
       void tx.objectStore('meta').put({ key: 'seed_count', value: receipts.length });
-    });
+    }, true);
     this.set({ workflows, receipts, invocations: [], overrides: {}, rules: structuredClone(DEFAULT_RULES), seedHead: head, seedCount: receipts.length });
   }
 
@@ -473,7 +503,7 @@ class Engine {
   exportState() {
     const { prefs, workflows, receipts, invocations, overrides, rules } = this.snap;
     return {
-      format: 'guardflow-state', v: 1, seed: SEED, exported_at: nowIso(),
+      format: 'guardflow-state', v: 1, seed: SEED, seed_key_mode: this.keyMode, exported_at: nowIso(),
       note: 'Raw HR notes typed in this session are never exported; only sanitized prompts and hashes leave the tab.',
       prefs, workflows, receipts, invocations, rbac: overrides, rules,
     };
@@ -484,6 +514,9 @@ class Engine {
       const d = data as ReturnType<Engine['exportState']>;
       if (!d || typeof d !== 'object' || d.format !== 'guardflow-state' || d.v !== 1 || d.seed !== SEED) {
         throw new Error('Not a GuardFlow v1 state file for seed 20261207.');
+      }
+      if ((d.seed_key_mode ?? 'seed') !== this.keyMode) {
+        throw new Error('Import refused. Open the console in the same key mode as the exported workspace.');
       }
       if (![d.workflows, d.receipts, d.invocations, d.rules].every(Array.isArray) || typeof d.rbac !== 'object' || d.rbac === null) {
         throw new Error('State file is missing workflows, receipts, invocations, rules, or rbac.');
@@ -500,6 +533,7 @@ class Engine {
         for (const r of d.rules) void tx.objectStore('rules').put(r);
         for (const [key, state] of Object.entries(overrides)) void tx.objectStore('rbac').put({ key, state });
         void tx.objectStore('meta').put({ key: 'seed', value: SEED });
+        void tx.objectStore('meta').put({ key: 'seed_key_mode', value: this.keyMode });
         void tx.objectStore('meta').put({ key: 'seed_head', value: this.snap.seedHead });
         void tx.objectStore('meta').put({ key: 'seed_count', value: this.snap.seedCount });
       });

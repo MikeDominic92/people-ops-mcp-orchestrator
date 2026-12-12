@@ -224,7 +224,8 @@ test('captures the 3-zone spine screenshots and checks the architecture PNGs', a
   ];
   for (const [w, h, theme, name] of shots) {
     await page.setViewportSize({ width: w, height: h });
-    await boot(page);
+    // Reproducible tokens keep the checked-in screenshots stable.
+    await boot(page, '/console?seed=20261207');
     await setTheme(page, theme);
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(w - 2, h - 2);

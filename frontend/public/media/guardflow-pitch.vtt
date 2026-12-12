@@ -12,8 +12,7 @@ salaries, card numbers, and medical details.
 Prompts can leak them or change pay.
 
 00:00:17.091 --> 00:00:22.047
-GuardFlow strips every sensitive field on your device
-before AI sees a word.
+GuardFlow strips SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms on your device before AI sees a word.
 
 00:00:22.633 --> 00:00:26.470
 Tool permissions hold pay changes

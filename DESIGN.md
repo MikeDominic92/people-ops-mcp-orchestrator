@@ -4,23 +4,25 @@ GuardFlow helps People Ops staff see what a draft would disclose, who can act on
 
 ## Color and type
 
-**Deep Fjord Teal is the sole brand accent.** Use it for primary actions, selection and keyboard focus. Use a softer teal for the reviewer's turn. Reserve crimson for protected identifiers and blocked actions, rose for medical information, slate for waiting and emerald for verified receipts. Pair every state with a label or icon.
+The Split-Mirror emblem identifies GuardFlow in the favicon, overview and console. Teal is the sole brand accent. Use `accent` for filled controls and active borders, `on-accent` for their text and `accent-ink` for links, active navigation, labels and keyboard focus. Pair each status with a label or icon.
 
-| Role | Warm Human-First Oat (light, default) | Deep Fjord Night (dark) |
+| Role | Warm Oat Day (light, default) | Warm Charcoal Night (dark) |
 | --- | --- | --- |
-| Canvas | `#F6F7F2` | `#0B1319` |
-| Card surface | `#FFFFFF` | `#111D26` |
-| Inset surface | `#ECEEE6` | `#0E1820` |
-| Primary / secondary text | `#14232E` / `#4A5D6B` | `#E6EEF3` / `#9DB0BE` |
-| Divider | `#DCE0D5` | `rgba(148,163,184,0.16)` |
-| Deep Fjord Teal / text on accent | `#0F6674` / `#FFFFFF` | `#2DD4BF` / `#062B27` |
-| Your turn, fill / text | `#E7F2F3` / `#0F4C56` | `#122C33` / `#7DDCD1` |
-| Waiting, fill / text | `#EEF2F6` / `#334155` | `#1C2A36` / `#CBD5E1` |
-| Shielded, fill / text | `#FFE4E6` / `#9F1239` | `#3B1620` / `#FDA4AF` |
-| Medical, fill / text | `#FCE7F3` / `#9D174D` | `#3A1529` / `#F9A8D4` |
-| Verified, fill / text | `#ECFDF5` / `#065F46` | `#0F2E25` / `#6EE7B7` |
+| Canvas | `#F6F7F2` | `#141513` |
+| Card surface | `#FFFFFF` | `#1C1E1B` |
+| Inset surface | `#ECEEE6` | `#181A17` |
+| Raised surface | `#FFFFFF` | `#242723` |
+| Primary / secondary text | `#14232E` / `#4A5D6B` | `#ECEEE9` / `#A4ABA2` |
+| Divider / strong divider | `#DCE0D5` / `#C2C8BA` | `#2F332E` / `#3F453E` |
+| Accent fill / hover / text on fill | `#0F6674` / `#0C5560` / `#FFFFFF` | `#157A87` / `#126873` / `#FFFFFF` |
+| Soft accent / accent text | `#E2F1F2` / `#0B4F59` | `#182B2D` / `#4FB3BF` |
+| Your turn, fill / text / line | `#E7F2F3` / `#0F4C56` / `#5E8F95` | `#17292B` / `#79C9D2` / `#2E8B96` |
+| Waiting, fill / text / line | `#EEF2F6` / `#334155` / `#64748B` | `#232623` / `#D0D5CE` / `#8E968C` |
+| Shielded, fill / text / line | `#FFE4E6` / `#9F1239` / `#BE123C` | `#3A1920` / `#FDA4AF` / `#F43F5E` |
+| Medical, fill / text / line | `#FCE7F3` / `#9D174D` / `#DB2777` | `#38192A` / `#F9A8D4` / `#EC4899` |
+| Verified, fill / text / line | `#ECFDF5` / `#065F46` / `#047857` | `#132A22` / `#6EE7B7` / `#34D399` |
 
-[`tokens.json`](tokens.json) records the design tokens and contrast pairs. [The CSS variables](frontend/src/styles/tokens.css) mirror them. Each listed text pair must reach 4.5:1 contrast. The browser saves the chosen theme in `guardflow:v1:state`. The local `theme-init.js` applies it before first paint.
+[`tokens.json`](tokens.json) records the design tokens and contrast pairs. [The CSS variables](frontend/src/styles/tokens.css) mirror them. All 20 text pairs in each theme meet the WCAG 2.2 AA threshold of 4.5:1. White on the dark theme's primary button measures 5.04:1. Accent text on dark cards measures 6.82:1. The browser saves the chosen theme in `guardflow:v1:state`. The local `theme-init.js` applies it before first paint.
 
 | Self-hosted family | Use |
 | --- | --- |
@@ -38,7 +40,7 @@ The first screen pairs the HR privacy question with two actions, **Open Live Bro
 
 Place **Your HR note** beside **What AI sees** and stack them on narrow screens. The four sample buttons load a new hire, salary, leave or lookalike case. Highlight detected fields in the original note and show their replacement tokens in the draft. Keep the masked count and re-scan result next to the comparison.
 
-Editing runs the detectors and HMAC tokenization on the device. Clear the previous verdict while a new scan is pending. With the synthetic seed, `123-45-6789` becomes `SSN_SF67TZMVZW6Y`. Report **0 leaks after re-scan** only after scanning the resulting draft again.
+Editing runs the detectors and HMAC tokenization on the device. Clear the previous verdict while a new scan is pending. The mirror uses a random session key and the console persists its own random workspace key. With the explicit test query `?seed=20261207`, `123-45-6789` becomes `SSN_SF67TZMVZW6Y`. Report **0 leaks after re-scan** only after scanning the resulting draft again.
 
 ### Live Kinetic Privacy Mirror
 
@@ -48,7 +50,7 @@ Load the `three-stage` chunk as the stage approaches the viewport. Offer pause a
 
 ### Cut B 30s Elevator Pitch Theater
 
-The inline player and the **Watch 30s pitch** dialog share the same local cut. Offer MP4 first and WebM second, with default English captions from `/media/guardflow-pitch.vtt`. Serve captions as `text/vtt` and support byte ranges for seeking. Keep play, mute, seek, captions and the expandable transcript available from the keyboard.
+The inline player and the **Watch 30s pitch** dialog share the same local cut. Offer MP4 first and WebM second, with default English captions from `/media/guardflow-pitch.vtt`. Serve captions as `text/vtt` and support byte ranges for seeking. Read active cues from the hidden English track into a bar below the video so captions leave the recorded controls visible. Turning off captions disables the track and hides the bar. Keep play, mute, seek, captions and the expandable transcript available from the keyboard.
 
 | Start in seconds | Chapter |
 | ---: | --- |
@@ -63,7 +65,7 @@ Mark the current chapter with `aria-current="time"`. Opening the dialog starts p
 
 ### Evidence and scenarios
 
-The scorecard displays the synthetic evaluation results. Preserve each of the 13 numeric keys from [`claims.json`](claims.json) in `data-claim` with its raw `data-value`, even when the label rounds a percentage. **More test results** reveals the secondary metrics. The permissions explanation and five scenario links lead into review in the console.
+The scorecard shows five primary results from 50 deterministic synthetic cases. Keep the data seed in metadata. Preserve the ten numeric evaluation fields from [`claims.json`](claims.json) in `data-claim` with its raw `data-value`, even when the label rounds a percentage. **More test results** reveals unauthorized access, injection blocking, human review accuracy and the lower bound of the 95% Wilson interval. The permissions explanation and five scenario links lead into review in the console.
 
 ## Console at `/console`
 
@@ -75,7 +77,7 @@ Direct console visits load the workspace without the Three.js stage. Legacy root
 - **Workflow Desk.** Show intake, the worker's PII scan and the human review step in order. At a case width of 720px or more, compare the original and sanitized text side by side. Stack them on smaller cards. List withheld categories, counts and tokens directly above the decision.
 - **Human decision.** Elena Vance (HRBP Approver) reviews one case at a time. The choices are **Approve & Seal SHA-256 Receipt**, **Request Clarification** and **Block / Escalate**. Keep reviewer notes and **Record decision** with the choices. A sealed decision shows the reviewer and receipt.
 - **PII Lab.** Pair the editor with live detection, a sanitized draft, withheld fields and a re-scan verdict. Keep detector switches, fault examples and custom rule testing within reach.
-- **Tool Permissions.** The permission grid supports arrow keys and a single tab stop. Each cell identifies the effective permission and whether it was inherited, granted or revoked. Outline separation-of-duties conflicts and name the rule. The runner below shows the verdict for a role and tool.
+- **Tool Permissions.** The permission grid supports arrow keys and a single tab stop. Each cell identifies the effective permission and whether it was inherited, granted or revoked. Outline separation-of-duties conflicts and name the rule. Refuse conflicting reads before execution, even after a grant. Writes remain gated by human review. The runner below shows the verdict for a role and tool.
 - **Audit Ledger and Architecture.** Show the chain head, previous and current hashes, verification results and the first broken link after simulated tampering. The architecture view connects the data path to the synthetic evaluation results.
 
 ## SEP-1865 MCP App

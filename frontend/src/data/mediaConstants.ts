@@ -21,5 +21,5 @@ export const PITCH_CHAPTERS = [
 export const PITCH_TRANSCRIPT =
   'GuardFlow lets HR teams use AI safely, with privacy filtering and human approval built in. ' +
   'HR notes carry Social Security numbers, salaries, card numbers, and medical details. ' +
-  'Prompts can leak them or change pay. GuardFlow strips every sensitive field on your device before AI sees a word. ' +
+  'Prompts can leak them or change pay. GuardFlow strips SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms on your device before AI sees a word. ' +
   'Tool permissions hold pay changes for human approval with audit receipts. Try the live demo in your browser. Zero login.';
