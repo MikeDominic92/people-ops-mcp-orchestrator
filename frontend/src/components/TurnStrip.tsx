@@ -7,10 +7,10 @@ import { UtilityPopover } from './UtilityPopover';
 export type LaneCounts = Record<Turn, number>;
 
 const LANES: { turn: Exclude<Turn, 'done'>; label: string; tone: string; hint: string }[] = [
-  { turn: 'you', label: 'Your turn', tone: 'you', hint: 'waiting on your decision' },
-  { turn: 'peer', label: 'Requester', tone: 'peer', hint: 'waiting on the requester' },
-  { turn: 'finance', label: 'Finance', tone: 'finance', hint: 'waiting on Finance countersign' },
-  { turn: 'blocked', label: 'Shielded', tone: 'blocked', hint: 'blocked by policy before any model call' },
+  { turn: 'you', label: 'Your turn', tone: 'you', hint: 'waiting for your review and decision' },
+  { turn: 'peer', label: 'Requester', tone: 'peer', hint: 'waiting for clarification from the requester' },
+  { turn: 'finance', label: 'Finance', tone: 'finance', hint: 'waiting for Finance approval' },
+  { turn: 'blocked', label: 'Blocked', tone: 'blocked', hint: 'blocked by policy before external AI routing' },
 ];
 
 interface Props {
@@ -68,7 +68,14 @@ export function TurnStrip(p: Props) {
           );
         })}
       </div>
-      <button type="button" className="btn btn-primary strip-cta" onClick={p.onGolden} disabled={p.goldenBusy} data-testid="golden-cta">
+      <button
+        type="button"
+        className="btn btn-primary strip-cta"
+        onClick={p.onGolden}
+        disabled={p.goldenBusy}
+        title="See how tokens keep a new hire’s Social Security number and salary private during drafting."
+        data-testid="golden-cta"
+      >
         <ShieldIcon aria-hidden="true" />
         <span>Test Live SSN &amp; Salary Shield</span>
       </button>
