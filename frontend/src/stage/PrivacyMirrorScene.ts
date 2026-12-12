@@ -1,7 +1,7 @@
 import {
-  AmbientLight, CatmullRomCurve3, Color, DirectionalLight, Group, MathUtils, Mesh,
-  MeshPhongMaterial, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial,
-  TubeGeometry, Vector3, WebGLRenderer,
+  AgXToneMapping, AmbientLight, CatmullRomCurve3, Color, DirectionalLight, Group, MathUtils, Mesh,
+  MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, OrthographicCamera, PlaneGeometry,
+  PMREMGenerator, Scene, ShaderMaterial, TubeGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import type { SpanKind } from '../engine/types';
 import { PAGE_HEIGHT, PAGE_WIDTH, ROWS, palette, paper, plane, printNote, printToken } from './paper';
@@ -52,14 +52,45 @@ function redaction(color: string) {
 export function createPrivacyMirrorScene(
   canvas: HTMLCanvasElement, context: WebGL2RenderingContext, theme: keyof typeof palette,
 ): PrivacyMirrorScene {
-  const renderer = new WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const renderer = new WebGLRenderer({ canvas, context, alpha: false, antialias: true });
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = 1.0;
   const colors = palette[theme];
   const scene = new Scene();
+  scene.background = new Color(colors.canvas);
+
+  // Procedural softbox PMREM studio environment (zero external HDRI files)
+  const pmrem = new PMREMGenerator(renderer);
+  const softbox = new Scene();
+  softbox.background = new Color(colors.canvas);
+  const keyPanel = new Mesh(new PlaneGeometry(12, 6), new MeshBasicMaterial({ color: '#ffffff' }));
+  keyPanel.position.set(-4, 6, 4);
+  keyPanel.lookAt(0, 0, 0);
+  const fillPanel = new Mesh(new PlaneGeometry(10, 5), new MeshBasicMaterial({ color: colors.teal }));
+  fillPanel.position.set(6, -2, 3);
+  fillPanel.lookAt(0, 0, 0);
+  softbox.add(keyPanel, fillPanel);
+  const envTarget = pmrem.fromScene(softbox, 0.04);
+  scene.environment = envTarget.texture;
+  keyPanel.geometry.dispose();
+  (keyPanel.material as MeshBasicMaterial).dispose();
+  fillPanel.geometry.dispose();
+  (fillPanel.material as MeshBasicMaterial).dispose();
+  pmrem.dispose();
+
   const camera = new OrthographicCamera(-400, 400, 225, -225, 1, 1500);
   camera.position.z = 800;
-  const sun = new DirectionalLight('#ffffff', 2.1);
+  const sun = new DirectionalLight('#ffffff', 2.0);
   sun.position.set(-3, 5, 6);
-  scene.add(sun, new AmbientLight('#ffffff', 1.7));
+  scene.add(sun, new AmbientLight('#ffffff', 1.6));
+
+  // Opaque matte theme-matched cyclorama backdrop
+  const cyclorama = new Mesh(
+    new PlaneGeometry(960, 560),
+    new MeshLambertMaterial({ color: colors.canvas }),
+  );
+  cyclorama.position.set(0, 0, -140);
+  scene.add(cyclorama);
 
   const stack = new Group();
   scene.add(stack);
@@ -218,6 +249,7 @@ export function createPrivacyMirrorScene(
           material.dispose();
         }
       });
+      envTarget.dispose();
       renderer.dispose();
       if (!context.isContextLost()) renderer.forceContextLoss();
     },

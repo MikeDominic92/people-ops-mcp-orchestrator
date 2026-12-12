@@ -57,7 +57,7 @@ export function PrivacyMirrorStage({ theme = 'light', text, spans, className = '
     }
 
     async function mount() {
-      const context = canvas.getContext('webgl2', { alpha: true, antialias: true, powerPreference: 'low-power' });
+      const context = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
       if (!context) return;
       canvas.addEventListener('webglcontextlost', release);
       const { createPrivacyMirrorScene } = await import('./PrivacyMirrorScene');

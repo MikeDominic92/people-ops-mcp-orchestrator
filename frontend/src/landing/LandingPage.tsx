@@ -62,7 +62,7 @@ function Hero({ theme }: { theme: Prefs['theme'] }) {
       </h1>
       <p>
         <strong>Michael Hoang</strong> built GuardFlow to redact PII on-device, spot lookalikes with checksums,
-        enforce MCP Tool Permissions and link SHA-256 audit receipts.
+        enforce Tool Permissions and link SHA-256 audit receipts.
       </p>
       <div className="hero-actions">
         <a href="/console" className="open-demo" onClick={followRoute} data-testid="open-demo">
@@ -139,7 +139,7 @@ function Permissions() {
         </article>
         <article>
           <GridIcon width={28} height={28} />
-          <h3>2. MCP Tool Permissions</h3>
+          <h3>2. Tool Permissions</h3>
           <p>Each tool checks the requester’s role. AI can draft a checklist, but a request to change pay stops for human approval.</p>
         </article>
         <article>

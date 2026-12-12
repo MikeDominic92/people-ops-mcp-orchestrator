@@ -10,7 +10,7 @@ function subscribe(onChange: () => void) {
 }
 
 function currentRoute() {
-  return /^\/console\/?$/.test(window.location.pathname) ? 'console' : 'landing';
+  return /^\/console(?:\/|$)/.test(window.location.pathname) ? 'console' : 'landing';
 }
 
 export function useRoute() {

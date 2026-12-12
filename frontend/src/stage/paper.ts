@@ -12,11 +12,11 @@ const labels: Record<SpanKind, string> = {
 
 export const palette = {
   light: {
-    paper: '#ffffff', edge: '#eceee6', ticket: '#f6f7f2', line: '#ced7cd', ink: '#14232e',
+    canvas: '#eceee6', paper: '#ffffff', edge: '#eceee6', ticket: '#f6f7f2', line: '#ced7cd', ink: '#14232e',
     teal: '#0f6674', shield: '#be123c', verified: '#047857', folder: '#0f6674',
   },
   dark: {
-    paper: '#192c38', edge: '#334b5b', ticket: '#111d26', line: '#405768', ink: '#f6f7f2',
+    canvas: '#111d26', paper: '#192c38', edge: '#334b5b', ticket: '#111d26', line: '#405768', ink: '#f6f7f2',
     teal: '#2dd4bf', shield: '#fb7185', verified: '#34d399', folder: '#0f6674',
   },
 };
