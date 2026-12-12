@@ -1,11 +1,11 @@
 /* GuardFlow tokens: Modern People AI Operations Desk. Mirrors /tokens.json (W3C DTCG 2025.10).
    Every text/background pair listed in tokens.json is >= 4.5:1 (WCAG 2.2 AA). */
 :root {
-  --font-heading: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-heading: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
   --font-mono: 'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace;
 
-  --r-card: 12px;
+  --r-card: 16px;
   --r-control: 8px;
   --r-chip: 6px;
   --r-pill: 999px;
@@ -21,25 +21,25 @@
   --dur: 150ms;
   --dur-base: 200ms;
 
-  /* Light (default): Soft Cool Cloud */
-  --canvas: #f3f6f9;
+  /* Light (default): Warm Human-First Oat */
+  --canvas: #f6f7f2;
   --bg: var(--canvas);
   --surface: #ffffff;
-  --sunken: #eef3f7;
+  --sunken: #eceee6;
   --raised: #ffffff;
   --ink: #14232e;
   --muted: #4a5d6b;
-  --line: #dde5ed;
-  --line-strong: #c9d5e0;
+  --line: #dce0d5;
+  --line-strong: #c2c8ba;
   --accent: #0f6674;
   --accent-hover: #0c5560;
   --on-accent: #ffffff;
   --accent-soft: #e2f1f2;
   --accent-ink: #0b4f59;
 
-  --you-bg: #fef3c7;
-  --you-ink: #92400e;
-  --you-line: #b45309;
+  --you-bg: #e7f2f3;
+  --you-ink: #0f4c56;
+  --you-line: #5e8f95;
   --peer-bg: #eef2f6;
   --peer-ink: #334155;
   --peer-line: #64748b;
@@ -77,9 +77,9 @@
   --accent-soft: #0f2e2e;
   --accent-ink: #5eead4;
 
-  --you-bg: #3a2a0e;
-  --you-ink: #fcd34d;
-  --you-line: #f59e0b;
+  --you-bg: #122c33;
+  --you-ink: #7ddcd1;
+  --you-line: #228b82;
   --peer-bg: #1c2a36;
   --peer-ink: #cbd5e1;
   --peer-line: #94a3b8;

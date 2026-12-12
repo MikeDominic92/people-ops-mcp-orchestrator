@@ -134,7 +134,7 @@ test('open popover and dialogs pass axe and keep glass on chrome only', async ({
   }
 });
 
-test('font lock: Atkinson Hyperlegible Next body, Plus Jakarta Sans headings, Source Code Pro mono', async ({ page }) => {
+test('font lock: Atkinson Hyperlegible Next body, Bricolage Grotesque headings, Source Code Pro mono', async ({ page }) => {
   await boot(page);
   await page.evaluate(() => document.fonts.ready);
   const fonts = await page.evaluate(() => ({
@@ -145,9 +145,9 @@ test('font lock: Atkinson Hyperlegible Next body, Plus Jakarta Sans headings, So
     all: [...new Set([...document.querySelectorAll('*')].map((el) => getComputedStyle(el).fontFamily))],
   }));
   expect(fonts.body.startsWith('"Atkinson Hyperlegible Next Variable"')).toBe(true);
-  expect(fonts.h1.startsWith('"Plus Jakarta Sans Variable"')).toBe(true);
+  expect(fonts.h1.startsWith('"Bricolage Grotesque Variable"')).toBe(true);
   expect(fonts.mono.startsWith('"Source Code Pro Variable"')).toBe(true);
-  for (const fam of ['Atkinson Hyperlegible Next Variable', 'Plus Jakarta Sans Variable', 'Source Code Pro Variable']) expect(fonts.loaded).toContain(fam);
+  for (const fam of ['Atkinson Hyperlegible Next Variable', 'Bricolage Grotesque Variable', 'Source Code Pro Variable']) expect(fonts.loaded).toContain(fam);
   for (const f of fonts.all) {
     expect(f).not.toMatch(BANNED_FONTS);
     expect(f.split(',').map((x) => x.trim())).not.toContain('serif');
