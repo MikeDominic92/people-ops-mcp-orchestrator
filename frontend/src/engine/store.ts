@@ -9,14 +9,14 @@ import { cellKey, evaluateCall, RATE_LIMIT, sodViolations, toolResult, type Over
 import { DEFAULT_RULES, SEED_TEXT, checklistFor, seedRuns, seedTs, type SeedKind } from './seedData';
 import {
   HANDOFF_KEY, LS_KEY, consumeHandoff, defaultPrefs, readPrefs, subscribePrefsStorage, writeHandoff, writePrefs,
-  type HandoffPayload, type HandoffTarget, type Prefs,
+  type DetailMode, type HandoffPayload, type HandoffTarget, type Prefs,
 } from '../landing/preferences';
 import type {
   CellOverride, ClarificationEntry, CustomRule, DetectorKey, HumanDecision, Invocation, OtelSpan, Policy, Receipt,
   Role, RoleId, RunStatus, ScanResult, ToolName, WorkflowRun,
 } from './types';
 
-export { HANDOFF_KEY, LS_KEY, consumeHandoff, readPrefs, subscribePrefsStorage, writeHandoff, type HandoffPayload, type HandoffTarget, type Prefs };
+export { HANDOFF_KEY, LS_KEY, consumeHandoff, readPrefs, subscribePrefsStorage, writeHandoff, type DetailMode, type HandoffPayload, type HandoffTarget, type Prefs };
 const CHANNEL = 'guardflow-sync';
 const NESTED_QUANTIFIER_RE = /^\^?\((?:\?:)?(?:\w|\\[dDsSwW]|\.)[+*]\)[+*]\$?$/;
 
@@ -129,7 +129,7 @@ export async function verifyCheckpoint(data: unknown, receipts?: Receipt[]): Pro
 }
 
 function prefsEqual(a: Prefs, b: Prefs): boolean {
-  if (a.theme !== b.theme || a.profile !== b.profile) return false;
+  if (a.theme !== b.theme || a.profile !== b.profile || a.detailMode !== b.detailMode) return false;
   for (const k of Object.keys(DEFAULT_POLICY) as DetectorKey[]) {
     if (a.policy[k] !== b.policy[k]) return false;
   }

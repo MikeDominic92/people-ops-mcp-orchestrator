@@ -309,10 +309,59 @@
   gap: 6px;
 }
 
+/* Notion-styled Less details | More details segmented control */
+.detail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-control);
+  background: var(--canvas);
+  flex: none;
+}
+
+.detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: 560 12px/1 var(--font-heading);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease);
+}
+
+.detail-btn:hover {
+  color: var(--ink);
+}
+
+.detail-btn[aria-pressed='true'] {
+  border-color: var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-press);
+}
+
 .strip-utils {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+@media (min-width: 1360px) {
+  .shell[data-rail-collapsed='false'] .strip-utils {
+    display: none;
+  }
+
+  .strip .select {
+    max-width: 158px;
+  }
 }
 
 .strip-util-btn {
@@ -5452,6 +5501,7 @@
     grid-template-areas:
       'brand theme lab'
       'lanes lanes lanes'
+      'detail detail detail'
       'utils utils utils'
       'cta cta cta'
       'scenario scenario scenario';
@@ -5466,6 +5516,19 @@
 
   .strip-controls {
     display: contents;
+  }
+
+  .detail-toggle {
+    grid-area: detail;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .detail-btn {
+    min-height: var(--target-mobile);
+    padding: 0 10px;
+    font-size: 13px;
   }
 
   .strip-utils {

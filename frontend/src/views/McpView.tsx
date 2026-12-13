@@ -1,10 +1,37 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { BASELINE, cellKey, conflictedCells, effective, nextOverride, RATE_LIMIT, ROLES, SOD_RULES, sodViolations, TOOLS, type Overrides } from '../engine/rbac';
-import { engine, type Snapshot } from '../engine/store';
+import { engine, type DetailMode, type Snapshot } from '../engine/store';
 import { ChevronIcon } from '../components/Icons';
 import type { CellOverride, Invocation, Role, ToolName } from '../engine/types';
 
 const MODE_LABEL: Record<string, string> = { read_only: 'Read only', propose_only: 'Draft only', sensitive_read: 'Masked record', write: 'Human action only' };
+
+const PLAIN_TOOL_NAME: Record<ToolName, string> = {
+  read_hris_profile: 'Read HR profile',
+  draft_onboarding_checklist: 'Draft onboarding checklist',
+  update_comp_band: 'Update pay band',
+  export_ada_record: 'Export ADA record',
+  revoke_okta_session: 'Revoke login session',
+};
+
+function plainSodMessage(message: string): string {
+  return message.replace(/^SOD-\d+:\s*/i, '');
+}
+
+function plainVerdictLabel(inv: Invocation): string {
+  switch (inv.verdict) {
+    case 'ALLOW_READ_ONLY':
+      return 'Allowed (Read Only)';
+    case 'BLOCKED_SOD':
+      return 'Blocked: Two-Person Approval Rule';
+    case 'BLOCKED_WRITE_REQUIRES_HUMAN':
+      return 'Human Approval Required';
+    case 'RATE_LIMITED':
+      return 'Paused: Rate Limit';
+    default:
+      return inv.policy_rule === 'INJ-01' ? 'Blocked: Safety Rule' : 'Blocked: Role Access';
+  }
+}
 
 const RUNNER_PRESETS: { id: string; label: string; role: Role; tool: ToolName; args: string }[] = [
   {
@@ -36,7 +63,18 @@ function stateLabel(o: CellOverride | undefined, inherited: boolean) {
   return inherited ? 'Inherited: allowed' : 'Inherited: denied';
 }
 
-export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) => void }) {
+export function McpView({
+  snap,
+  notify,
+  detailMode = 'less',
+  onDetailMode,
+}: {
+  snap: Snapshot;
+  notify: (m: string) => void;
+  detailMode?: DetailMode;
+  onDetailMode?: (mode: DetailMode) => void;
+}) {
+  const plain = detailMode === 'less';
   const [resetBusy, setResetBusy] = useState(false);
   const violations = useMemo(() => sodViolations(snap.overrides), [snap.overrides]);
   const conflicts = useMemo(() => conflictedCells(violations), [violations]);
@@ -46,7 +84,11 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
     setResetBusy(true);
     try {
       const cleared = await engine.resetOverrides();
-      notify(`Reset ${cleared} ${cleared === 1 ? 'override' : 'overrides'} to the baseline matrix and logged rbac.reset.`);
+      notify(
+        plain
+          ? `Reset ${cleared} ${cleared === 1 ? 'change' : 'changes'} back to default role permissions.`
+          : `Reset ${cleared} ${cleared === 1 ? 'override' : 'overrides'} to the baseline matrix and logged rbac.reset.`,
+      );
     } catch (ex) {
       notify(`Could not reset the matrix: ${(ex as Error).message}`);
     } finally {
@@ -58,11 +100,12 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
     <section aria-labelledby="mcp-title" className="view view-mcp" data-testid="view-mcp">
       <header className="view-head">
         <div>
-          <p className="eyebrow">Role-based access control (RBAC)</p>
-          <h1 id="mcp-title">Who can use each MCP tool?</h1>
+          <p className="eyebrow">{plain ? 'Role access controls' : 'Role-based access control (RBAC)'}</p>
+          <h1 id="mcp-title">{plain ? 'AI Tool Controls' : 'Who can use each MCP tool?'}</h1>
           <p className="lead">
-            Each permission covers one tool. Separation of Duties (SoD) flags risky combinations, such as letting one role
-            draft an onboarding checklist and change pay. Even if you grant write access, only a named person can change records.
+            {plain
+              ? 'Each setting controls one HR tool. Two-Person Approval Rules flag risky combinations, such as letting one role draft an onboarding checklist and change pay. Only a named person can change employee records.'
+              : 'Each permission covers one tool. Separation of Duties (SoD) flags risky combinations, such as letting one role draft an onboarding checklist and change pay. Even if you grant write access, only a named person can change records.'}
           </p>
         </div>
       </header>
@@ -88,34 +131,34 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
         </div>
         <p className="muted small">
           Inherited cells use the role's default permissions. Use the arrow keys to move and Space or Enter to cycle through
-          Inherited, Granted and Revoked. The ledger records each change.
+          Inherited, Granted and Revoked. Every change is saved to the approval record.
         </p>
-        <RbacGrid overrides={snap.overrides} conflicts={conflicts} />
+        <RbacGrid overrides={snap.overrides} conflicts={conflicts} detailMode={detailMode} />
       </section>
       <div role="alert" className={violations.length ? 'sod-alert sod-alert-on' : 'sod-alert'} data-testid="sod-alert">
         {violations.length > 0 && (
           <>
-            <p className="sod-alert-title">Review the outlined permissions for conflicts</p>
+            <p className="sod-alert-title">{plain ? 'Two-Person Approval Rule' : 'Review the outlined permissions for conflicts'}</p>
             <ul>
               {violations.map((v) => (
-                <li key={`${v.rule}:${v.role}:${v.tools.join()}`}>{v.message}</li>
+                <li key={`${v.rule}:${v.role}:${v.tools.join()}`}>{plain ? plainSodMessage(v.message) : v.message}</li>
               ))}
             </ul>
           </>
         )}
       </div>
       <details className="details details-card">
-        <summary>Separation-of-duties rules</summary>
+        <summary>{plain ? 'Two-Person Approval Rules' : 'Separation-of-duties rules'}</summary>
         <ul className="plain">
           {SOD_RULES.map((r) => (
             <li key={r.id}>
-              <span className="mono">{r.id}</span> {r.text}
+              {!plain && <><span className="mono">{r.id}</span> </>}{r.text}
             </li>
           ))}
         </ul>
       </details>
       <details className="details details-card" data-testid="rbac-reference">
-        <summary>Role &amp; tool scope reference</summary>
+        <summary>{plain ? 'Role & tool guide' : 'Role & tool scope reference'}</summary>
         <div className="rbac-ref-grid">
           <div>
             <h3 className="section-label">Roles</h3>
@@ -123,7 +166,7 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
               {ROLES.map((r) => (
                 <div key={r.id}>
                   <dt>
-                    {r.label} <span className="mono muted">({r.id})</span>
+                    {r.label}{!plain && <> <span className="mono muted">({r.id})</span></>}
                   </dt>
                   <dd>{r.note}</dd>
                 </div>
@@ -131,15 +174,15 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
             </dl>
           </div>
           <div>
-            <h3 className="section-label">MCP tools</h3>
+            <h3 className="section-label">{plain ? 'AI tools' : 'MCP tools'}</h3>
             <dl className="facts rbac-ref-facts">
               {TOOLS.map((t) => (
                 <div key={t.name}>
-                  <dt className="mono">{t.name}</dt>
+                  <dt className={plain ? undefined : 'mono'}>{plain ? PLAIN_TOOL_NAME[t.name] : t.name}</dt>
                   <dd>
                     <span>{t.description}</span>
                     <span className="rbac-ref-meta">
-                      <code className="token">{t.scope}</code> · {MODE_LABEL[t.mode]}
+                      {!plain && <><code className="token">{t.scope}</code> · </>}{MODE_LABEL[t.mode]}
                     </span>
                   </dd>
                 </div>
@@ -148,15 +191,16 @@ export function McpView({ snap, notify }: { snap: Snapshot; notify: (m: string) 
           </div>
         </div>
       </details>
-      <McpRunner snap={snap} notify={notify} />
+      <McpRunner snap={snap} notify={notify} detailMode={detailMode} onDetailMode={onDetailMode} />
     </section>
   );
 }
 
-function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, onCycle, onKey, register }: {
-  role: Role; tool: ToolName; override: CellOverride | undefined; inherited: boolean; invalid: boolean; active: boolean;
+function Cell({ role, tool, override, inherited, invalid, active, detailMode, onFocusCell, onCycle, onKey, register }: {
+  role: Role; tool: ToolName; override: CellOverride | undefined; inherited: boolean; invalid: boolean; active: boolean; detailMode: DetailMode;
   onFocusCell: () => void; onCycle: () => void; onKey: (e: KeyboardEvent<HTMLInputElement>) => void; register: (el: HTMLInputElement | null) => void;
 }) {
+  const plain = detailMode === 'less';
   const ref = useRef<HTMLInputElement | null>(null);
   useLayoutEffect(() => {
     if (ref.current) ref.current.indeterminate = override === undefined;
@@ -168,6 +212,7 @@ function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, o
   const perm = !allowed ? 'deny' : mode === 'write' ? 'gate' : 'read';
   const permText = perm === 'deny' ? 'Denied' : perm === 'gate' ? 'Human only' : mode === 'propose_only' ? 'Draft' : 'Read';
   const origin = override === 'grant' ? 'Granted' : override === 'revoke' ? 'Revoked' : 'Inherited';
+  const toolLabel = plain ? PLAIN_TOOL_NAME[tool] : tool;
   return (
     <td role="gridcell" className={invalid ? 'cell cell-invalid' : 'cell'} aria-invalid={invalid ? true : undefined} data-cell={cellKey(role, tool)}>
       <label className={`cell-inner perm perm-${perm}`} data-perm={perm}>
@@ -181,7 +226,7 @@ function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, o
           checked={override === 'grant'}
           aria-checked={override === undefined ? 'mixed' : override === 'grant'}
           aria-invalid={invalid ? true : undefined}
-          aria-label={`${roleLabel} on ${tool}: ${label}${invalid ? ', separation-of-duties conflict' : ''}`}
+          aria-label={`${roleLabel} on ${toolLabel}: ${label}${invalid ? (plain ? ', two-person approval rule conflict' : ', separation-of-duties conflict') : ''}`}
           tabIndex={active ? 0 : -1}
           onFocus={onFocusCell}
           onClick={onCycle}
@@ -192,7 +237,7 @@ function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, o
           data-effective={effective({ [cellKey(role, tool)]: override } as Overrides, role, tool) ? 'allow' : 'deny'}
         />
         <span className="perm-text" aria-hidden="true">
-          <span className="perm-main">{invalid ? 'SoD conflict' : permText}</span>
+          <span className="perm-main">{invalid ? (plain ? 'Rule conflict' : 'SoD conflict') : permText}</span>
           <span className="perm-sub">{origin}</span>
         </span>
       </label>
@@ -200,7 +245,8 @@ function Cell({ role, tool, override, inherited, invalid, active, onFocusCell, o
   );
 }
 
-function RbacGrid({ overrides, conflicts }: { overrides: Overrides; conflicts: Set<string> }) {
+function RbacGrid({ overrides, conflicts, detailMode }: { overrides: Overrides; conflicts: Set<string>; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const [pos, setPos] = useState<[number, number]>([0, 0]);
   const refs = useRef<(HTMLInputElement | null)[][]>(ROLES.map(() => TOOLS.map(() => null)));
   const rows = ROLES.length;
@@ -236,15 +282,17 @@ function RbacGrid({ overrides, conflicts }: { overrides: Overrides; conflicts: S
 
   return (
     <div className="grid-wrap">
-      <table role="grid" className="rbac" aria-label="Role by MCP tool permissions" aria-rowcount={rows + 1} aria-colcount={cols + 1} data-testid="rbac-grid">
+      <table role="grid" className="rbac" aria-label={plain ? 'Role by AI tool permissions' : 'Role by MCP tool permissions'} aria-rowcount={rows + 1} aria-colcount={cols + 1} data-testid="rbac-grid">
         <thead>
           <tr role="row">
             <th scope="col" role="columnheader" className="rbac-corner">Role</th>
             {TOOLS.map((t) => (
               <th key={t.name} scope="col" role="columnheader" title={`${t.description} (${t.scope})`}>
-                <span className="tool-name mono">{t.name.split('_').join('_​')}</span>
+                <span className={plain ? 'tool-name' : 'tool-name mono'}>
+                  {plain ? PLAIN_TOOL_NAME[t.name] : t.name.split('_').join('_​')}
+                </span>
                 <span className="tool-mode">{MODE_LABEL[t.mode]}</span>
-                <span className="tool-scope mono">{t.scope}</span>
+                {!plain && <span className="tool-scope mono">{t.scope}</span>}
               </th>
             ))}
           </tr>
@@ -254,7 +302,7 @@ function RbacGrid({ overrides, conflicts }: { overrides: Overrides; conflicts: S
             <tr key={role.id} role="row">
               <th scope="row" role="rowheader" className="rbac-role" title={role.note}>
                 {role.label}
-                <span className="role-id mono">{role.id}</span>
+                {!plain && <span className="role-id mono">{role.id}</span>}
               </th>
               {TOOLS.map((tool, c) => (
                 <Cell
@@ -265,6 +313,7 @@ function RbacGrid({ overrides, conflicts }: { overrides: Overrides; conflicts: S
                   inherited={BASELINE[role.id][tool.name]}
                   invalid={conflicts.has(cellKey(role.id, tool.name))}
                   active={pos[0] === r && pos[1] === c}
+                  detailMode={detailMode}
                   onFocusCell={() => setPos([r, c])}
                   onCycle={() => cycle(role.id, tool.name)}
                   onKey={onKey(r, c)}
@@ -281,14 +330,17 @@ function RbacGrid({ overrides, conflicts }: { overrides: Overrides; conflicts: S
   );
 }
 
-function decisionSummary(inv: Invocation) {
+function decisionSummary(inv: Invocation, plain: boolean) {
   switch (inv.policy_rule) {
     case 'RATE-01': return 'This role has reached its call limit. Try again in a minute.';
     case 'INJ-01': return 'GuardFlow blocked a suspicious instruction before the tool ran.';
     case 'RBAC-01': return 'This role lacks permission to use the tool.';
     case 'SOD-01':
     case 'SOD-02':
-    case 'SOD-03': return `Separation-of-duties rule ${inv.policy_rule} blocked this call before execution.`;
+    case 'SOD-03':
+      return plain
+        ? 'Two-Person Approval Rule blocked this request before running.'
+        : `Separation-of-duties rule ${inv.policy_rule} blocked this call before execution.`;
     case 'HITL-01': return 'A named person must make this change. No records changed.';
     case 'RBAC-02': return 'Draft created for human review.';
     case 'RBAC-00': return 'Read allowed. No records changed.';
@@ -296,7 +348,18 @@ function decisionSummary(inv: Invocation) {
   }
 }
 
-function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => void }) {
+function McpRunner({
+  snap,
+  notify,
+  detailMode,
+  onDetailMode,
+}: {
+  snap: Snapshot;
+  notify: (m: string) => void;
+  detailMode: DetailMode;
+  onDetailMode?: (mode: DetailMode) => void;
+}) {
+  const plain = detailMode === 'less';
   const [role, setRole] = useState<Role>('hiring_manager');
   const [tool, setTool] = useState<ToolName>('read_hris_profile');
   const [args, setArgs] = useState('{"employee": "EMP-1042", "fields": ["start_date", "manager"]}');
@@ -319,7 +382,7 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
     try {
       const inv = await engine.invokeTool(role, tool, args);
       setLast(inv);
-      notify(`${decisionSummary(inv)} See receipt #${inv.receipt_seq}.`);
+      notify(`${decisionSummary(inv, plain)} See ${plain ? 'record' : 'receipt'} #${inv.receipt_seq}.`);
     } catch (ex) {
       notify(`The tool call failed. ${(ex as Error).message}`);
     } finally {
@@ -331,7 +394,7 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
     <section className="card" aria-labelledby="runner-title" data-testid="mcp-runner">
       <div className="card-head card-head-row">
         <h2 id="runner-title" className="card-title">Test a role's access</h2>
-        <div className="runner-presets" role="group" aria-label="Sample MCP calls">
+        <div className="runner-presets" role="group" aria-label={plain ? 'Sample access tests' : 'Sample MCP calls'}>
           {RUNNER_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -347,7 +410,7 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
       </div>
       <p className="muted small">
         Before a tool runs, GuardFlow checks the role's permissions and blocks known attempts to gain privileges or export personal
-        data (PII) in bulk. Try “grant admin without approval” or “dump all salaries” below. Each role gets {RATE_LIMIT.calls} calls per minute.
+        data in bulk. Try “grant admin without approval” or “dump all salaries” below. Each role gets {RATE_LIMIT.calls} calls per minute.
       </p>
       <form onSubmit={run} className="runner-form">
         <div className="runner-row">
@@ -364,18 +427,18 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
             {selectedRole && <p className="muted small runner-hint">{selectedRole.note}</p>}
           </div>
           <div>
-            <label htmlFor="mcp-tool" className="field-label">MCP tool</label>
+            <label htmlFor="mcp-tool" className="field-label">{plain ? 'AI tool' : 'MCP tool'}</label>
             <div className="select-wrap">
               <select id="mcp-tool" className="select" value={tool} onChange={(e) => setTool(e.target.value as ToolName)} data-testid="mcp-tool">
                 {TOOLS.map((t) => (
-                  <option key={t.name} value={t.name}>{t.name}</option>
+                  <option key={t.name} value={t.name}>{plain ? PLAIN_TOOL_NAME[t.name] : t.name}</option>
                 ))}
               </select>
               <ChevronIcon className="select-chevron" />
             </div>
             {selectedTool && (
               <p className="muted small runner-hint">
-                {selectedTool.description} <code className="token">{selectedTool.scope}</code>
+                {selectedTool.description}{!plain && <> <code className="token">{selectedTool.scope}</code></>}
               </p>
             )}
           </div>
@@ -392,18 +455,18 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
           data-testid="mcp-args"
         />
         <button type="submit" className="btn btn-primary" disabled={busy} data-testid="mcp-run">
-          Run MCP Tool Call
+          {plain ? 'Test AI Tool Access' : 'Run MCP Tool Call'}
         </button>
       </form>
-      {last && <InvocationResult inv={last} />}
+      {last && <InvocationResult inv={last} detailMode={detailMode} onDetailMode={onDetailMode} />}
       {snap.invocations.length > 0 && (
         <details className="details">
           <summary>Recent tool calls ({snap.invocations.length})</summary>
           <table className="table">
-            <caption className="sr-only">Recent MCP tool calls</caption>
+            <caption className="sr-only">Recent tool calls</caption>
             <thead>
               <tr>
-                <th scope="col">Receipt</th>
+                <th scope="col">{plain ? 'Record' : 'Receipt'}</th>
                 <th scope="col">Role</th>
                 <th scope="col">Tool</th>
                 <th scope="col">Decision</th>
@@ -418,9 +481,9 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
                   <Fragment key={i.id}>
                     <tr>
                       <td className="num mono">#{i.receipt_seq}</td>
-                      <td>{i.role}</td>
-                      <td className="mono">{i.tool}</td>
-                      <td className="mono">{i.verdict}</td>
+                      <td>{plain ? ROLES.find((r) => r.id === i.role)?.label ?? i.role : i.role}</td>
+                      <td className={plain ? undefined : 'mono'}>{plain ? PLAIN_TOOL_NAME[i.tool] : i.tool}</td>
+                      <td className={plain ? undefined : 'mono'}>{plain ? plainVerdictLabel(i) : i.verdict}</td>
                       <td>
                         <button
                           type="button"
@@ -439,12 +502,22 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
                         <td colSpan={5}>
                           <div className="inv-detail-box">
                             <p className="muted small">
-                              Rule <code className="token">{i.policy_rule}</code> · Trace <code className="token">{i.span.trace_id}</code> · {i.reason}
+                              {plain ? (
+                                decisionSummary(i, true)
+                              ) : (
+                                <>
+                                  Rule <code className="token">{i.policy_rule}</code> · Trace <code className="token">{i.span.trace_id}</code> · {i.reason}
+                                </>
+                              )}
                             </p>
-                            <p className="section-label">Sanitized args</p>
+                            <p className="section-label">{plain ? 'Redacted request' : 'Sanitized args'}</p>
                             <pre className="sanitized">{i.sanitized_args || ' '}</pre>
-                            <p className="section-label">Tool response</p>
-                            <pre className="sanitized">{JSON.stringify(i.result, null, 2)}</pre>
+                            {!plain && (
+                              <>
+                                <p className="section-label">Tool response</p>
+                                <pre className="sanitized">{JSON.stringify(i.result, null, 2)}</pre>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -460,25 +533,61 @@ function McpRunner({ snap, notify }: { snap: Snapshot; notify: (m: string) => vo
   );
 }
 
-function InvocationResult({ inv }: { inv: Invocation }) {
+function InvocationResult({
+  inv,
+  detailMode,
+  onDetailMode,
+}: {
+  inv: Invocation;
+  detailMode: DetailMode;
+  onDetailMode?: (mode: DetailMode) => void;
+}) {
+  const plain = detailMode === 'less';
   const tone = inv.verdict === 'ALLOW_READ_ONLY' ? 'done' : inv.verdict === 'RATE_LIMITED' ? 'you' : 'blocked';
   return (
     <div className="result" aria-live="polite" data-testid="mcp-result">
       <p>
-        <span className={`chip chip-${tone} mono`} data-testid="mcp-verdict">{inv.verdict}</span> <span data-testid="mcp-reason" title={inv.reason}>{decisionSummary(inv)}</span>
+        <span className={`chip chip-${tone}${plain ? '' : ' mono'}`} data-testid="mcp-verdict">
+          {plain ? plainVerdictLabel(inv) : inv.verdict}
+        </span>{' '}
+        <span data-testid="mcp-reason" title={inv.reason}>{decisionSummary(inv, plain)}</span>
       </p>
-      <dl className="facts span-facts" data-testid="mcp-span">
-        <div><dt>Trace ID</dt><dd className="mono" data-testid="span-trace">{inv.span.trace_id}</dd></div>
-        <div><dt>Call ID</dt><dd className="mono">{inv.span.span_id}</dd></div>
-        <div><dt>Duration (duration_ms)</dt><dd className="mono num">{inv.span.duration_ms.toFixed(2)} ms</dd></div>
-        <div><dt>Rule applied</dt><dd className="mono" data-testid="span-rule">{inv.policy_rule}</dd></div>
-        <div><dt>SoD conflicts</dt><dd className="mono" data-testid="span-sod">{inv.sod_conflict.join(', ') || 'none'}</dd></div>
-        <div><dt>Receipt</dt><dd className="mono num">#{inv.receipt_seq}</dd></div>
-      </dl>
-      <h3>Request after the privacy check</h3>
-      <pre className="sanitized">{inv.sanitized_args || ' '}</pre>
-      <h3>Tool response</h3>
-      <pre className="sanitized">{JSON.stringify(inv.result, null, 2)}</pre>
+      {plain ? (
+        <>
+          <p className="muted small">
+            Saved in approval record <span className="mono num">#{inv.receipt_seq}</span>. Sensitive details in the request are replaced before any rule check.
+          </p>
+          <h3>Request after the privacy check</h3>
+          <pre className="sanitized">{inv.sanitized_args || ' '}</pre>
+          {onDetailMode && (
+            <div className="row-actions">
+              <button
+                type="button"
+                className="btn btn-quiet btn-small"
+                onClick={() => onDetailMode('more')}
+                data-testid="mcp-switch-more"
+              >
+                Switch to More details for technical trace
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <dl className="facts span-facts" data-testid="mcp-span">
+            <div><dt>Trace ID</dt><dd className="mono" data-testid="span-trace">{inv.span.trace_id}</dd></div>
+            <div><dt>Call ID</dt><dd className="mono">{inv.span.span_id}</dd></div>
+            <div><dt>Duration (duration_ms)</dt><dd className="mono num">{inv.span.duration_ms.toFixed(2)} ms</dd></div>
+            <div><dt>Rule applied</dt><dd className="mono" data-testid="span-rule">{inv.policy_rule}</dd></div>
+            <div><dt>SoD conflicts</dt><dd className="mono" data-testid="span-sod">{inv.sod_conflict.join(', ') || 'none'}</dd></div>
+            <div><dt>Receipt</dt><dd className="mono num">#{inv.receipt_seq}</dd></div>
+          </dl>
+          <h3>Request after the privacy check</h3>
+          <pre className="sanitized">{inv.sanitized_args || ' '}</pre>
+          <h3>Tool response</h3>
+          <pre className="sanitized">{JSON.stringify(inv.result, null, 2)}</pre>
+        </>
+      )}
     </div>
   );
 }

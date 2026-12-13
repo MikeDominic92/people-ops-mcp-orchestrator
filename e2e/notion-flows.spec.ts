@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { boot, go, guard, openUtility, settled, setTheme, type Guard } from './helpers';
+import { boot, go, guard, openUtility, setDetailMode, settled, setTheme, type Guard } from './helpers';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -277,7 +277,8 @@ test('clarification lifecycle and Finance countersign lifecycle with PII-scanned
   await expect(thread).not.toContainText('123-45-6789');
   await expect(thread).not.toContainText('$185,000');
 
-  // Verify workflow.clarified receipt exists in Audit Ledger
+  // Verify workflow.clarified receipt exists in Audit Ledger (More details shows exact action key)
+  await setDetailMode(page, 'more');
   await go(page, 'ledger');
   await expect(page.getByTestId('ledger-table')).toContainText('workflow.clarified');
 
@@ -388,6 +389,7 @@ test('interactive draft checklist, SOP note, case-actions-btn popover, and click
 
 test('Audit Ledger: .chain-sandbox-broken computed highlight, filters, search, payload JSON inspector, and checkpoint verify', async ({ page }) => {
   await boot(page);
+  await setDetailMode(page, 'more');
   await go(page, 'ledger');
 
   // Capture default computed styles of top chain-card BEFORE tamper
@@ -601,6 +603,7 @@ test('PII Lab (Reset detectors, custom rule edit, Send to Workflow Desk) and MCP
   await expect(page.getByTestId('workflow-prompt')).toHaveValue(labNote);
 
   // --- MCP Tool Permissions ---
+  await setDetailMode(page, 'more');
   await go(page, 'mcp');
   await expect(page.getByTestId('rbac-reset')).toBeDisabled();
 
@@ -632,4 +635,81 @@ test('PII Lab (Reset detectors, custom rule edit, Send to Workflow Desk) and MCP
   const inspectBtn = page.locator('[data-testid^="inv-toggle-"]').first();
   await inspectBtn.click();
   await expect(page.getByTestId('inv-detail')).toBeVisible();
+});
+
+test('Council Polish: Less details default, 1-click More details toggle, cross-route sync, and zero duplicate desktop Search/Inbox', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page);
+
+  // 1. Default is Less details with plain HR labels and ZERO duplicate top-right Search/Inbox at 1440px expanded rail
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-detail-mode', 'less');
+  await expect(page.getByTestId('detail-mode-less')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('detail-mode-more')).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.locator('.strip-utils').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+  await expect(page.getByTestId('rail-search')).toBeVisible();
+  await expect(page.getByTestId('rail-inbox')).toBeVisible();
+
+  const lessRail = await page.locator('.rail-label').allTextContents();
+  expect(lessRail).toEqual(['Search', 'Inbox', 'Desk', 'Redaction Rules', 'AI Tool Controls', 'Approval Proof', 'How It Works']);
+  await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Save Proof');
+  await expect(page.getByTestId('copy-sha256')).toHaveCount(0);
+
+  // Collapsing rail restores top-right Search/Inbox icons on a single row with zero overflow
+  await page.getByTestId('rail-collapse').click();
+  expect(['flex', 'inline-flex']).toContain(await page.locator('.strip-utils').evaluate((el) => getComputedStyle(el).display));
+  await expect(page.getByTestId('strip-search')).toBeVisible();
+  await expect(page.getByTestId('strip-inbox')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByTestId('rail-expand').click();
+  expect(await page.locator('.strip-utils').evaluate((el) => getComputedStyle(el).display)).toBe('none');
+
+  // Plain-English AI Tool Controls + Two-Person Approval Rule + 1-click More details button
+  await go(page, 'mcp');
+  await expect(page.locator('#mcp-title')).toHaveText('AI Tool Controls');
+  await page.getByTestId('cell-audit_observer-export_ada_record').click();
+  await expect(page.getByTestId('sod-alert')).toContainText('Two-Person Approval Rule');
+  await expect(page.getByTestId('sod-alert')).not.toContainText('SOD-03');
+  await page.getByTestId('mcp-role').selectOption('audit_observer');
+  await page.getByTestId('mcp-tool').selectOption('export_ada_record');
+  await expect(page.getByTestId('mcp-run')).toHaveText('Test AI Tool Access');
+  await page.getByTestId('mcp-run').click();
+  await expect(page.getByTestId('mcp-verdict')).toHaveText('Blocked: Two-Person Approval Rule');
+  await expect(page.getByTestId('mcp-switch-more')).toBeVisible();
+
+  // Plain-English Approval Proof + plain Approval Record Summary + 1-click JSON Receipt Inspector
+  await go(page, 'ledger');
+  await expect(page.locator('#ledger-title')).toHaveText('Approval Proof');
+  await page.locator('[data-testid="ledger-table"] > li .receipt-row-btn').first().click();
+  await expect(page.getByTestId('receipt-plain-summary')).toBeVisible();
+  await expect(page.getByTestId('receipt-payload')).toHaveCount(0);
+  await page.getByTestId('ledger-switch-more').click();
+
+  // 2. 1-click switch to More details reveals full Staff-engineer proofs immediately and persists across reload
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-detail-mode', 'more');
+  await expect(page.locator('#ledger-title')).toHaveText('Audit Ledger');
+  await expect(page.getByTestId('receipt-payload')).toBeVisible();
+  const moreRail = await page.locator('.rail-label').allTextContents();
+  expect(moreRail).toEqual(['Search', 'Inbox', 'Desk', 'PII Lab', 'Tool Permissions', 'Audit Ledger', 'Architecture']);
+
+  await page.reload();
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-detail-mode', 'more');
+
+  // Verify axe = 0 in BOTH Less details and More details across Light & Dark
+  for (const mode of ['more', 'less'] as const) {
+    await setDetailMode(page, mode);
+    for (const theme of ['light', 'dark'] as const) {
+      await setTheme(page, theme);
+      await assertAxeClean(page, `detail-mode ${mode} ${theme}`);
+    }
+  }
+
+  // Verify persistence syncs quietly to Landing page (/) and back
+  await setDetailMode(page, 'more');
+  await boot(page, '/');
+  await expect(page.getByTestId('landing-page')).toHaveAttribute('data-detail-mode', 'more');
+  await expect(page.getByTestId('landing-detail-more')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('landing-detail-less').click();
+  await expect(page.getByTestId('landing-page')).toHaveAttribute('data-detail-mode', 'less');
+  await expect(page.getByTestId('trust-strip')).toContainText('Tamper-evident approval proof');
 });

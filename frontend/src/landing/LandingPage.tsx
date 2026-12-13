@@ -5,7 +5,7 @@ import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS, STAGE_FALLBACK_DARK,
 import type { ScanSpan } from '../engine/types';
 import { ElevatorPitchPlayer } from '../player/ElevatorPitchPlayer';
 import { followRoute } from '../router';
-import { LS_KEY, PROFILES, readPrefs, writePrefs, type Prefs } from './preferences';
+import { LS_KEY, PROFILES, readPrefs, writePrefs, type DetailMode, type Prefs } from './preferences';
 import { PrivacyMirror, SAMPLES } from './PrivacyMirror';
 import { ProofLedger } from './ProofLedger';
 import { useMirror } from './useMirror';
@@ -132,25 +132,56 @@ function Pitch({ theme, text, spans }: { theme: Prefs['theme']; text: string; sp
   );
 }
 
-function Permissions() {
+function Permissions({ detailMode, onDetailMode }: { detailMode: DetailMode; onDetailMode: (m: DetailMode) => void }) {
+  const plain = detailMode === 'less';
   return (
     <section className="permission-flow" aria-labelledby="flow-title">
-      <h2 id="flow-title">How tool permissions and human approval work</h2>
-      <div>
+      <div className="permission-head">
+        <h2 id="flow-title">How tool permissions and human approval work</h2>
+        <div className="landing-detail-toggle" role="group" aria-label="Detail level" data-testid="landing-detail-toggle">
+          <button
+            type="button"
+            className="landing-detail-btn"
+            aria-pressed={plain}
+            onClick={() => onDetailMode('less')}
+            data-testid="landing-detail-less"
+          >
+            Less details
+          </button>
+          <button
+            type="button"
+            className="landing-detail-btn"
+            aria-pressed={!plain}
+            onClick={() => onDetailMode('more')}
+            data-testid="landing-detail-more"
+          >
+            More details
+          </button>
+        </div>
+      </div>
+      <div className="permission-cards">
         <article>
           <LabIcon width={28} height={28} />
           <h3>1. On-Device Redaction</h3>
-          <p>Your browser replaces sensitive details with tokens, then scans the draft again. The same salary gets the same token each time.</p>
+          <p>
+            {plain
+              ? 'Your browser replaces sensitive details with private placeholders, then scans the draft again. The same salary gets the same placeholder each time.'
+              : 'Your browser replaces sensitive details with HMAC-SHA256 tokens, then scans the draft again. The same salary gets the same token each time.'}
+          </p>
         </article>
         <article>
           <GridIcon width={28} height={28} />
-          <h3>2. Tool Permissions</h3>
-          <p>Each tool checks the requester’s role. AI can draft a checklist, but a request to change pay stops for human approval.</p>
+          <h3>2. {plain ? 'AI Tool Controls' : 'Tool Permissions'}</h3>
+          <p>
+            {plain
+              ? 'Each tool checks the requester’s role and two-person approval rules. AI can draft a checklist, while pay changes stop for human approval.'
+              : 'Each MCP tool checks RBAC scopes and separation-of-duties rules (SOD-01 to SOD-03). AI can draft a checklist, while pay writes stop for human approval.'}
+          </p>
         </article>
         <article>
           <LedgerIcon width={28} height={28} />
-          <h3>3. Linked SHA-256 Audit Receipts</h3>
-          <p>Elena Vance (HR Business Partner) reviews each case. Her decision links to the previous receipt so an auditor can spot later edits.</p>
+          <h3>3. {plain ? 'Tamper-Evident Approval Proof' : 'Linked SHA-256 Audit Receipts'}</h3>
+          <p>Elena Vance (HR Business Partner) reviews each case. Her decision links to the previous record so an auditor can spot later edits.</p>
         </article>
       </div>
     </section>
@@ -176,6 +207,7 @@ function Scenarios() {
 
 export default function LandingPage() {
   const [theme, setTheme] = useState<Prefs['theme']>(() => document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+  const [detailMode, setDetailModeState] = useState<DetailMode>(() => readPrefs().detailMode);
   const [text, setText] = useState(SAMPLES[0].text);
   const scan = useMirror(text);
 
@@ -186,15 +218,16 @@ export default function LandingPage() {
   }, []);
 
   useEffect(() => {
-    function syncThemeFromStorage(event: StorageEvent) {
+    function syncPrefsFromStorage(event: StorageEvent) {
       if (event.key !== LS_KEY && event.key !== null) return;
-      const next = readPrefs().theme;
-      document.documentElement.dataset.theme = next;
-      document.documentElement.style.colorScheme = next;
-      setTheme(next);
+      const next = readPrefs();
+      document.documentElement.dataset.theme = next.theme;
+      document.documentElement.style.colorScheme = next.theme;
+      setTheme(next.theme);
+      setDetailModeState(next.detailMode);
     }
-    window.addEventListener('storage', syncThemeFromStorage);
-    return () => window.removeEventListener('storage', syncThemeFromStorage);
+    window.addEventListener('storage', syncPrefsFromStorage);
+    return () => window.removeEventListener('storage', syncPrefsFromStorage);
   }, []);
 
   function toggleTheme() {
@@ -205,19 +238,32 @@ export default function LandingPage() {
     setTheme(next);
   }
 
+  function handleDetailMode(next: DetailMode) {
+    writePrefs({ ...readPrefs(), detailMode: next });
+    setDetailModeState(next);
+  }
+
   return (
-    <div className="landing" id="overview" data-testid="landing-page" data-ready={scan !== undefined}>
+    <div className="landing" id="overview" data-testid="landing-page" data-detail-mode={detailMode} data-ready={scan !== undefined}>
       <a className="skip-link" href="#mirror-input">Skip to the live privacy mirror</a>
       <Navigation theme={theme} onToggle={toggleTheme} />
       <main className="landing-width">
         <Hero theme={theme} />
         <PrivacyMirror text={text} onEdit={setText} scan={scan} />
-        <p className="trust-strip">
-          <strong>Built by Michael Hoang</strong> · On-device WebCrypto · Luhn, Mod-97 &amp; Unicode confusable checks · Role-based Tool Permissions · Linked SHA-256 receipts
+        <p className="trust-strip" data-testid="trust-strip">
+          {detailMode === 'less' ? (
+            <>
+              <strong>Built by Michael Hoang</strong> · Private on-device redaction · Automatic SSN, card &amp; IBAN checks · Role-based AI tool controls · Tamper-evident approval proof
+            </>
+          ) : (
+            <>
+              <strong>Built by Michael Hoang</strong> · On-device WebCrypto · Luhn, Mod-97 &amp; Unicode confusable checks · Role-based Tool Permissions · Linked SHA-256 receipts
+            </>
+          )}
         </p>
         <Pitch theme={theme} text={text} spans={scan?.spans ?? []} />
         <ProofLedger />
-        <Permissions />
+        <Permissions detailMode={detailMode} onDetailMode={handleDetailMode} />
         <Scenarios />
       </main>
       <footer className="landing-width overview-footer">

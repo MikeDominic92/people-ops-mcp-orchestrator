@@ -10,17 +10,17 @@ export const STAGE_FALLBACK_DARK = '/media/kinetic-stage-fallback-dark.webp';
 
 export const PITCH_CHAPTERS = [
   { id: 'intro', label: 'Human Oversight', startSec: 0.0 },
-  { id: 'mirror', label: 'Live Privacy Mirror', startSec: 3.3 },
-  { id: 'permissions', label: 'Tool Permissions', startSec: 12.2 },
-  { id: 'approval', label: 'Approve & Seal', startSec: 16.3 },
-  { id: 'mcp', label: 'MCP App', startSec: 19.8 },
-  { id: 'proof', label: '50/50 Proof & Demo', startSec: 25.4 },
+  { id: 'mirror', label: 'Live Privacy Mirror', startSec: 3.7 },
+  { id: 'desk', label: 'Plain-English Desk', startSec: 10.4 },
+  { id: 'more', label: 'More Details & Proof', startSec: 16.4 },
+  { id: 'approval', label: 'Approve & Seal', startSec: 22.1 },
+  { id: 'proof', label: '50/50 Proof & Demo', startSec: 24.0 },
 ] as const;
 
 // Keep the spoken text available even when the browser cannot load the media.
 export const PITCH_TRANSCRIPT =
   'GuardFlow keeps HR AI safe with human oversight. ' +
-  'It strips SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms on your device before AI sees a word. ' +
-  'Tool Permissions hard-block ADA exports and direct payroll writes. ' +
-  'Elena Vance seals approvals into SHA-256 receipts across console and MCP App. ' +
-  'On-device WebCrypto in TypeScript and Python: 50 of 50 security tests passed, zero leaks.';
+  'It strips Social Security numbers, salaries, cards, and medical notes locally before AI sees a word. ' +
+  'HR teams review one case at a time with plain-English redaction and two-person approval rules. ' +
+  'One click opens More details for cryptographic receipts, tamper checks, and policy proofs. ' +
+  'Every approval is human-signed across fifty verified tests, with zero leaks.';

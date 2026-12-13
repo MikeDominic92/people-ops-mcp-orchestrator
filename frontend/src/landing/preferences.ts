@@ -11,6 +11,7 @@ export const LS_KEY = 'guardflow:v1:state';
 export const HANDOFF_KEY = 'guardflow:v1:handoff';
 
 export type HandoffTarget = 'workflows' | 'pii';
+export type DetailMode = 'less' | 'more';
 
 export interface HandoffPayload {
   text: string;
@@ -23,10 +24,11 @@ export interface Prefs {
   theme: 'light' | 'dark';
   profile: string;
   policy: Policy;
+  detailMode: DetailMode;
 }
 
 export function defaultPrefs(): Prefs {
-  return { v: 1, seed: SEED, theme: 'light', profile: DEFAULT_PROFILE, policy: { ...DEFAULT_POLICY } };
+  return { v: 1, seed: SEED, theme: 'light', profile: DEFAULT_PROFILE, policy: { ...DEFAULT_POLICY }, detailMode: 'less' };
 }
 
 /** Runtime-validated read: any schema mismatch or parse error returns a clean seeded default. */
@@ -47,6 +49,7 @@ export function readPrefs(): Prefs {
       theme: p.theme === 'dark' ? 'dark' : 'light',
       profile: PROFILES.some((x) => x.id === p.profile) ? (p.profile as string) : DEFAULT_PROFILE,
       policy,
+      detailMode: p.detailMode === 'more' ? 'more' : 'less',
     };
   } catch {
     return base;

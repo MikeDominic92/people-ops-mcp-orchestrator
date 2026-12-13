@@ -1,16 +1,16 @@
 WEBVTT
 
-00:00:00.250 --> 00:00:03.219
+00:00.000 --> 00:03.650
 GuardFlow keeps HR AI safe with human oversight.
 
-00:00:03.299 --> 00:00:12.179
-It strips SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms on your device before AI sees a word.
+00:03.650 --> 00:10.300
+It strips Social Security numbers, salaries, cards, and medical notes locally before AI sees a word.
 
-00:00:12.259 --> 00:00:16.235
-Tool Permissions hard-block ADA exports and direct payroll writes.
+00:10.300 --> 00:16.350
+HR teams review one case at a time with plain-English redaction and two-person approval rules.
 
-00:00:16.315 --> 00:00:22.021
-Elena Vance seals approvals into SHA-256 receipts across console and MCP App.
+00:16.350 --> 00:22.050
+One click opens More details for cryptographic receipts, tamper checks, and policy proofs.
 
-00:00:22.101 --> 00:00:28.108
-On-device WebCrypto in TypeScript and Python: 50 of 50 security tests passed, zero leaks.
+00:22.050 --> 00:27.300
+Every approval is human-signed across fifty verified tests, with zero leaks.

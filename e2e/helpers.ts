@@ -75,6 +75,13 @@ export async function setTheme(page: Page, theme: 'light' | 'dark') {
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
+export async function setDetailMode(page: Page, mode: 'less' | 'more') {
+  const btn = page.getByTestId(`detail-mode-${mode}`);
+  if ((await btn.getAttribute('aria-pressed')) !== 'true') await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('app-shell')).toHaveAttribute('data-detail-mode', mode);
+}
+
 export async function go(page: Page, view: (typeof VIEW_KEYS)[number]) {
   await page.getByTestId(`nav-${view}`).click();
   await expect(page.getByTestId(`view-${view}`)).toBeVisible();

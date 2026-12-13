@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import { PROFILES } from '../engine/seedData';
 import { queueOrder, receiptFamilyOf, STATUS_LABEL, TURN_LABEL, turnOf } from '../engine/selectors';
 import type { Profile, Receipt, ViewKey, WorkflowRun } from '../engine/types';
+import type { DetailMode } from '../landing/preferences';
 import { DeskIcon, LedgerIcon, ShieldIcon, SparkIcon } from './Icons';
 import { VIEWS } from './IconRail';
 import { TurnChip } from './TurnQueue';
@@ -60,6 +61,7 @@ interface Props {
   receipts: Receipt[];
   activeProfileId: string;
   theme: 'light' | 'dark';
+  detailMode: DetailMode;
   railCollapsed: boolean;
   onOpenRun: (id: string) => void;
   onOpenReceipt: (seq: number) => void;
@@ -68,6 +70,7 @@ interface Props {
   onGolden: () => void;
   onNewRequest: () => void;
   onToggleTheme: () => void;
+  onDetailMode: (mode: DetailMode) => void;
   onOpenInbox: () => void;
   onOpenWalkthrough: () => void;
   onOpenShortcuts: () => void;
@@ -81,6 +84,7 @@ export function CommandPalette({
   receipts,
   activeProfileId,
   theme,
+  detailMode,
   railCollapsed,
   onOpenRun,
   onOpenReceipt,
@@ -89,6 +93,7 @@ export function CommandPalette({
   onGolden,
   onNewRequest,
   onToggleTheme,
+  onDetailMode,
   onOpenInbox,
   onOpenWalkthrough,
   onOpenShortcuts,
@@ -155,15 +160,16 @@ export function CommandPalette({
     }
 
     for (const v of VIEWS) {
+      const displayLabel = detailMode === 'less' ? v.plainLabel : v.label;
       items.push({
         id: `view:${v.key}`,
         scope: 'actions',
         kindLabel: 'View',
-        title: v.label,
-        subtitle: `Navigate to ${v.label}`,
-        searchText: `view navigate open ${v.key} ${v.label} ${v.nav}`.toLowerCase(),
-        detail: `Switch the workspace canvas directly to ${v.label}.`,
-        actionLabel: `Open ${v.label}`,
+        title: displayLabel,
+        subtitle: `Navigate to ${displayLabel}`,
+        searchText: `view navigate open ${v.key} ${v.label} ${v.nav} ${v.plainLabel} ${v.plainNav} ${v.key === 'mcp' ? 'mcp rbac sod two-person' : ''} ${v.key === 'pii' ? 'pii redaction firewall' : ''} ${v.key === 'ledger' ? 'sha-256 audit ledger proof' : ''}`.toLowerCase(),
+        detail: `Switch the workspace canvas directly to ${displayLabel}.`,
+        actionLabel: `Open ${displayLabel}`,
         execute: () => onView(v.key),
       });
     }
@@ -202,6 +208,15 @@ export function CommandPalette({
         detail: 'Switches to Workflow Desk and focuses the live-scanning request composer.',
         actionLabel: 'Focus composer',
         execute: onNewRequest,
+      },
+      {
+        id: 'action:detail-mode',
+        title: detailMode === 'less' ? 'Switch to More details (technical proof)' : 'Switch to Less details (plain English)',
+        subtitle: detailMode === 'less' ? 'Show PII Lab, MCP, SOD-03, and JSON Receipt Inspector' : 'Show plain HR labels for Redaction Rules, AI Tool Controls, and Approval Proof',
+        searchText: 'detail mode less details more details plain english technical proof developer pii mcp sha-256 sod-03',
+        detail: 'Switches all workspace labels between HR plain-English mode and technical proof mode.',
+        actionLabel: detailMode === 'less' ? 'Show More details' : 'Show Less details',
+        execute: () => onDetailMode(detailMode === 'less' ? 'more' : 'less'),
       },
       {
         id: 'action:theme',
@@ -260,6 +275,7 @@ export function CommandPalette({
     receipts,
     activeProfileId,
     theme,
+    detailMode,
     railCollapsed,
     onOpenRun,
     onOpenReceipt,
@@ -268,6 +284,7 @@ export function CommandPalette({
     onGolden,
     onNewRequest,
     onToggleTheme,
+    onDetailMode,
     onOpenInbox,
     onOpenWalkthrough,
     onOpenShortcuts,

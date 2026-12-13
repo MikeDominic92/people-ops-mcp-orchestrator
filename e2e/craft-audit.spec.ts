@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { boot, go, guard, ROOT, setTheme, VIEW_KEYS, type Guard } from './helpers';
+import { boot, go, guard, ROOT, setDetailMode, setTheme, VIEW_KEYS, type Guard } from './helpers';
 
 const VIEWPORTS = [
   { width: 360, height: 800, mobile: true },
@@ -78,6 +78,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
   test(`populated states pass axe in both themes at ${w}x${h}`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await boot(page);
+    await setDetailMode(page, 'more');
     await page.getByTestId('golden-cta').click();
     await expect(page.getByTestId('run-detail')).toHaveAttribute('data-status', 'pending_human_approval');
     await page.getByTestId('decision-approve').check();

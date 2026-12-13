@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { boot, FOOTER, go, guard, openUtility, PROFILE_IDS, readJson, ROOT, SEED_STATUS, settled, type Guard } from './helpers';
+import { boot, FOOTER, go, guard, openUtility, PROFILE_IDS, readJson, ROOT, SEED_STATUS, setDetailMode, settled, type Guard } from './helpers';
 
 let g: Guard;
 
@@ -59,6 +59,7 @@ test('all five ?profile= presets load and rebind the workspace', async ({ page }
 
 test('golden path: one click runs the SSN and salary shield and focuses the run', async ({ page }) => {
   await boot(page);
+  await setDetailMode(page, 'more');
   await page.getByTestId('golden-cta').click();
   const detail = page.getByTestId('run-detail');
   await expect(detail).toHaveAttribute('data-status', 'pending_human_approval');
@@ -170,6 +171,7 @@ test('PII Firewall Lab masks zero-width, fullwidth and confusable values at thei
 
 test('PII Firewall Lab: live worker redaction, checksums, join-safe tokens, egress labels, custom rules', async ({ page }) => {
   await boot(page, '/console?seed=20261207');
+  await setDetailMode(page, 'more');
   await go(page, 'pii');
   const input = page.getByTestId('pii-input');
   const note =
@@ -243,6 +245,7 @@ test('PII Firewall Lab: live worker redaction, checksums, join-safe tokens, egre
 test.describe('PII Firewall Lab: Live Fault Demo', () => {
   test.beforeEach(async ({ page }) => {
     await boot(page);
+    await setDetailMode(page, 'more');
     await go(page, 'pii');
   });
 
@@ -361,6 +364,7 @@ test.describe('PII Firewall Lab: Live Fault Demo', () => {
 for (const role of ['hiring_manager', 'employee_self_service', 'audit_observer']) {
   test('SOD-03 blocks ADA export after an explicit grant to ' + role, async ({ page }) => {
     await boot(page);
+    await setDetailMode(page, 'more');
     await go(page, 'mcp');
     const cell = page.getByTestId('cell-' + role + '-export_ada_record');
     await cell.click();
@@ -378,6 +382,7 @@ for (const role of ['hiring_manager', 'employee_self_service', 'audit_observer']
 
 test('RBAC grid: roving tabindex, tri-state cells, live SoD outlines, and the MCP runner', async ({ page }) => {
   await boot(page);
+  await setDetailMode(page, 'more');
   await go(page, 'mcp');
   const first = page.getByTestId('cell-people_ops-read_hris_profile');
   await expect(first).toHaveAttribute('tabindex', '0');
@@ -457,6 +462,7 @@ test('RBAC grid: roving tabindex, tri-state cells, live SoD outlines, and the MC
 
 test('rate limit: the ninth call in a minute returns RATE_LIMITED', async ({ page }) => {
   await boot(page);
+  await setDetailMode(page, 'more');
   await go(page, 'mcp');
   await page.getByTestId('mcp-role').selectOption('audit_observer');
   for (let i = 0; i < 8; i++) {
@@ -516,6 +522,7 @@ test('Receipt Ledger: sandbox tamper pinpoints seq #2 while the real chain stays
 
 test('persistence: approve, reload, export, reset to seed, import, and refuse a tampered import', async ({ page }, info) => {
   await boot(page);
+  await setDetailMode(page, 'more');
   const row = page.locator('[data-testid=queue-row][data-turn=you]').first();
   const runId = (await row.getAttribute('data-run'))!;
   await row.click();
@@ -678,5 +685,7 @@ test('people desk chrome: live lane pills, 3-stage pipeline, 50/50 redaction dif
   // A reviewer can act without scrolling.
   const submit = await page.getByTestId('decision-submit').boundingBox();
   expect(submit!.y + submit!.height).toBeLessThanOrEqual(900);
+  await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Save Proof');
+  await setDetailMode(page, 'more');
   await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Seal SHA-256 Receipt');
 });

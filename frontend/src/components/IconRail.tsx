@@ -1,14 +1,24 @@
 import type { ComponentType, SVGProps } from 'react';
+import type { DetailMode } from '../landing/preferences';
 import type { ViewKey } from '../engine/types';
 import { ArchIcon, DeskIcon, GridIcon, LabIcon, LedgerIcon } from './Icons';
 
 /** label = accessible name; nav = visible rail label (always a substring of label); short = phone tab bar. */
-export const VIEWS: { key: ViewKey; label: string; nav: string; short: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { key: 'workflows', label: 'Workflow Desk', nav: 'Desk', short: 'Desk', Icon: DeskIcon },
-  { key: 'pii', label: 'PII Lab', nav: 'PII Lab', short: 'PII', Icon: LabIcon },
-  { key: 'mcp', label: 'Tool Permissions Matrix', nav: 'Tool Permissions', short: 'Tools', Icon: GridIcon },
-  { key: 'ledger', label: 'Audit Ledger', nav: 'Audit Ledger', short: 'Ledger', Icon: LedgerIcon },
-  { key: 'architecture', label: 'Architecture', nav: 'Architecture', short: 'Arch', Icon: ArchIcon },
+export const VIEWS: {
+  key: ViewKey;
+  label: string;
+  nav: string;
+  short: string;
+  plainLabel: string;
+  plainNav: string;
+  plainShort: string;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+}[] = [
+  { key: 'workflows', label: 'Workflow Desk', nav: 'Desk', short: 'Desk', plainLabel: 'Workflow Desk', plainNav: 'Desk', plainShort: 'Desk', Icon: DeskIcon },
+  { key: 'pii', label: 'PII Lab', nav: 'PII Lab', short: 'PII', plainLabel: 'Redaction Rules', plainNav: 'Redaction Rules', plainShort: 'Rules', Icon: LabIcon },
+  { key: 'mcp', label: 'Tool Permissions Matrix', nav: 'Tool Permissions', short: 'Tools', plainLabel: 'AI Tool Controls', plainNav: 'AI Tool Controls', plainShort: 'Controls', Icon: GridIcon },
+  { key: 'ledger', label: 'Audit Ledger', nav: 'Audit Ledger', short: 'Ledger', plainLabel: 'Approval Proof', plainNav: 'Approval Proof', plainShort: 'Proof', Icon: LedgerIcon },
+  { key: 'architecture', label: 'Architecture', nav: 'Architecture', short: 'Arch', plainLabel: 'How It Works', plainNav: 'How It Works', plainShort: 'How', Icon: ArchIcon },
 ];
 
 export interface RailBadge {
@@ -58,6 +68,7 @@ interface Props {
   onView: (v: ViewKey) => void;
   badges: Partial<Record<ViewKey, RailBadge>>;
   engineNote: string;
+  detailMode?: DetailMode;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onOpenSearch?: () => void;
@@ -70,12 +81,14 @@ export function IconRail({
   onView,
   badges,
   engineNote,
+  detailMode = 'less',
   collapsed = false,
   onToggleCollapse,
   onOpenSearch,
   onOpenInbox,
   unreadCount = 0,
 }: Props) {
+  const plain = detailMode === 'less';
   return (
     <nav className="rail" aria-label="Workspace views" data-testid="icon-rail" data-collapsed={collapsed ? 'true' : 'false'}>
       <div className="rail-top">
@@ -136,8 +149,11 @@ export function IconRail({
       </div>
 
       <ul>
-        {VIEWS.map(({ key, label, nav, short, Icon }) => {
+        {VIEWS.map(({ key, label, nav, short, plainLabel, plainNav, plainShort, Icon }) => {
           const b = badges[key];
+          const viewLabel = plain ? plainLabel : label;
+          const viewNav = plain ? plainNav : nav;
+          const viewShort = plain ? plainShort : short;
           return (
             <li key={key}>
               <button
@@ -149,9 +165,9 @@ export function IconRail({
                 data-testid={`nav-${key}`}
               >
                 <Icon />
-                <span className="rail-label" aria-hidden="true">{nav}</span>
-                <span className="rail-short" aria-hidden="true">{short}</span>
-                <span className="sr-only">{label}</span>
+                <span className="rail-label" aria-hidden="true">{viewNav}</span>
+                <span className="rail-short" aria-hidden="true">{viewShort}</span>
+                <span className="sr-only">{viewLabel}</span>
                 {b && (
                   <span className={`rail-badge rail-badge-${b.tone} num`} aria-hidden="true" data-testid={`badge-${key}`}>
                     {b.value}

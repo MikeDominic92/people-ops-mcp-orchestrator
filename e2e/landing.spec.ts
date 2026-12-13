@@ -145,7 +145,7 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   const toggle = inline.getByRole('button', { name: 'Captions' });
   await expect.poll(mode).toBe('hidden');
   await video.evaluate((v: HTMLVideoElement) => { v.currentTime = 6; });
-  await expect(caption).toContainText('SSNs, cards, IBANs, pay figures, contact details, and configured ADA or medical terms');
+  await expect(caption).toContainText('Social Security numbers, salaries, cards, and medical notes locally');
   expect((await caption.boundingBox())!.y).toBeGreaterThanOrEqual(await video.evaluate(v => v.getBoundingClientRect().bottom));
   await toggle.click();
   await expect.poll(mode).toBe('disabled');
@@ -154,7 +154,7 @@ test('pitch sources, captions, chapter seeks, transcript and keyboard dismissal'
   await expect.poll(mode).toBe('hidden');
   await expect(caption).toContainText('before AI sees a word');
   const chapters = inline.getByRole('group', { name: 'Chapters' }).getByRole('button');
-  const starts = [0, 3.3, 12.2, 16.3, 19.8, 25.4];
+  const starts = [0, 3.7, 10.4, 16.4, 22.1, 24.0];
   await expect(chapters).toHaveCount(starts.length);
   // Seek back to the first chapter last, so even the 0s button must move playback.
   for (const index of [1, 2, 3, 4, 5, 0]) {

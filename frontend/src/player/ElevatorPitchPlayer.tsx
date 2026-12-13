@@ -12,7 +12,7 @@ export interface ElevatorPitchPlayerProps {
   className?: string;
 }
 
-const DURATION = 30;
+const DURATION = 27.3;
 
 function timestamp(seconds: number) {
   return `0:${String(Math.floor(seconds)).padStart(2, '0')}`;

@@ -6,7 +6,7 @@ import { TurnChip } from '../components/TurnQueue';
 import { scanKey, useLiveScan } from '../hooks';
 import { ROLES } from '../engine/rbac';
 import { checklistProgress, decisionHistoryOf, queueOrder, STATUS_LABEL, TURN_LABEL, turnOf } from '../engine/selectors';
-import { engine, rawFor, type Snapshot } from '../engine/store';
+import { engine, rawFor, type DetailMode, type Snapshot } from '../engine/store';
 import type { ClarificationEntry, CustomRule, HumanDecision, Profile, RoleId, WorkflowRun } from '../engine/types';
 
 interface Props {
@@ -21,6 +21,7 @@ interface Props {
   handoffText?: string | null;
   onConsumeHandoff?: () => void;
   composerFocusSignal?: number;
+  detailMode?: DetailMode;
 }
 
 const PRIVACY_EXPORT_NOTICE = 'Sanitized tokens and receipt hash only. Raw PII never leaves this browser tab.';
@@ -175,7 +176,9 @@ export function WorkflowsView({
   handoffText,
   onConsumeHandoff,
   composerFocusSignal,
+  detailMode = 'less',
 }: Props) {
+  const plain = detailMode === 'less';
   const ordered = useMemo(() => queueOrder(runs), [runs]);
   const run = runs.find((r) => r.id === selectedRunId) ?? ordered[0];
   const heading = useRef<HTMLHeadingElement>(null);
@@ -243,12 +246,15 @@ export function WorkflowsView({
           headingRef={heading}
           notify={notify}
           onOpenReceipt={onOpenReceipt}
+          detailMode={detailMode}
         />
       ) : (
         <section className="card desk-empty" aria-labelledby="desk-empty-title" data-testid="desk-empty">
           <h2 id="desk-empty-title" className="card-title">No HR requests in this workspace yet</h2>
           <p className="muted small">
-            Start a new request below. GuardFlow replaces sensitive fields with local HMAC vault tokens before drafting a checklist for human review.
+            {plain
+              ? 'Start a new request below. GuardFlow replaces private fields with local placeholders before drafting a checklist for human review.'
+              : 'Start a new request below. GuardFlow replaces sensitive fields with local HMAC vault tokens before drafting a checklist for human review.'}
           </p>
           <button type="button" className="btn btn-primary" onClick={focusComposer} data-testid="desk-empty-new">
             + New HR request
@@ -264,6 +270,7 @@ export function WorkflowsView({
         handoffText={handoffText}
         onConsumeHandoff={onConsumeHandoff}
         promptRef={promptRef}
+        detailMode={detailMode}
       />
     </section>
   );
@@ -301,7 +308,8 @@ function StageIcon({ state, n }: { state: StageState; n: number }) {
 
 const STATE_WORD: Record<StageState, string> = { done: 'complete', active: 'in progress', waiting: 'waiting', blocked: 'stopped' };
 
-function PipelineBar({ run, raw }: { run: WorkflowRun; raw: string | null }) {
+function PipelineBar({ run, raw, detailMode }: { run: WorkflowRun; raw: string | null; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const vaulted = run.withheld.reduce((n, w) => n + w.count, 0);
   const leakPct = ((run.leaks / Math.max(1, vaulted + run.leaks)) * 100).toFixed(2);
   const blocked = run.status === 'blocked_policy';
@@ -313,14 +321,14 @@ function PipelineBar({ run, raw }: { run: WorkflowRun; raw: string | null }) {
       state: 'done',
     },
     {
-      title: 'PII firewall',
+      title: plain ? 'Privacy shield' : 'PII firewall',
       detail: blocked ? 'Prompt injection blocked before AI access' : `${vaulted} ${vaulted === 1 ? 'value' : 'values'} replaced by tokens · ${leakPct}% leak rate`,
       state: blocked ? 'blocked' : 'done',
       extra: !blocked && vaulted > 0 ? <WithheldBar withheld={run.withheld} width={132} /> : undefined,
     },
     run.status === 'no_ai_deterministic_rule'
       ? { title: 'Local policy answer', detail: gateDetail, state: gate }
-      : { title: 'Human review', detail: <>EU AI Act Art. 14 · {gateDetail}</>, state: gate },
+      : { title: 'Human review', detail: plain ? gateDetail : <>EU AI Act Art. 14 · {gateDetail}</>, state: gate },
   ];
   return (
     <ol className="pipeline-bar" aria-label="Privacy checks and approval steps" data-testid="pipeline-bar">
@@ -342,7 +350,8 @@ function PipelineBar({ run, raw }: { run: WorkflowRun; raw: string | null }) {
 }
 
 // ------------------------------------------------------------------ case actions popover
-function CaseActionsMenu({ run, notify }: { run: WorkflowRun; notify: (m: string) => void }) {
+function CaseActionsMenu({ run, notify, detailMode }: { run: WorkflowRun; notify: (m: string) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -428,25 +437,27 @@ function CaseActionsMenu({ run, notify }: { run: WorkflowRun; notify: (m: string
               role="menuitem"
               className="case-actions-item"
               onClick={() => {
-                void copyText(run.sanitized, 'sanitized prompt', notify);
+                void copyText(run.sanitized, plain ? 'redacted prompt' : 'sanitized prompt', notify);
                 close(true);
               }}
               data-testid="action-copy-sanitized"
             >
-              Copy sanitized prompt
+              {plain ? 'Copy redacted prompt' : 'Copy sanitized prompt'}
             </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="case-actions-item"
-              onClick={() => {
-                void copyText(run.sanitized_sha256, 'SHA-256 hash', notify);
-                close(true);
-              }}
-              data-testid="action-copy-hash"
-            >
-              Copy SHA-256 hash
-            </button>
+            {!plain && (
+              <button
+                type="button"
+                role="menuitem"
+                className="case-actions-item"
+                onClick={() => {
+                  void copyText(run.sanitized_sha256, 'SHA-256 hash', notify);
+                  close(true);
+                }}
+                data-testid="action-copy-hash"
+              >
+                Copy SHA-256 hash
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -454,7 +465,7 @@ function CaseActionsMenu({ run, notify }: { run: WorkflowRun; notify: (m: string
               onClick={exportMd}
               data-testid="action-export-md"
             >
-              Export sanitized case (Markdown)
+              {plain ? 'Export redacted summary (Markdown)' : 'Export sanitized case (Markdown)'}
             </button>
             <button
               type="button"
@@ -463,7 +474,7 @@ function CaseActionsMenu({ run, notify }: { run: WorkflowRun; notify: (m: string
               onClick={exportJson}
               data-testid="action-export-json"
             >
-              Export sanitized case (JSON)
+              {plain ? 'Export redacted summary (JSON)' : 'Export sanitized case (JSON)'}
             </button>
           </div>
           <p className="case-actions-notice" data-testid="case-actions-notice">
@@ -484,6 +495,7 @@ function RunDetail({
   headingRef,
   notify,
   onOpenReceipt,
+  detailMode,
 }: {
   run: WorkflowRun;
   profile: Profile;
@@ -492,7 +504,9 @@ function RunDetail({
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   notify: (m: string) => void;
   onOpenReceipt?: (seq: number) => void;
+  detailMode: DetailMode;
 }) {
+  const plain = detailMode === 'less';
   const [openSop, setOpenSop] = useState<string | null>(null);
   const vaulted = run.withheld.reduce((n, w) => n + w.count, 0);
   const progress = checklistProgress(run);
@@ -510,12 +524,12 @@ function RunDetail({
               type="button"
               className="receipt-jump mono num"
               onClick={() => onOpenReceipt?.(run.receipt_seq)}
-              title={`Open receipt #${run.receipt_seq} in Audit Ledger`}
+              title={plain ? `Open approval record #${run.receipt_seq}` : `Open receipt #${run.receipt_seq} in Audit Ledger`}
               data-testid="receipt-jump"
             >
-              receipt #{run.receipt_seq}
+              {plain ? `record #${run.receipt_seq}` : `receipt #${run.receipt_seq}`}
             </button>
-            <CaseActionsMenu run={run} notify={notify} />
+            <CaseActionsMenu run={run} notify={notify} detailMode={detailMode} />
           </div>
         </div>
         <h2 id="run-heading" ref={headingRef} tabIndex={-1}>
@@ -528,7 +542,7 @@ function RunDetail({
         </p>
       </header>
 
-      <PipelineBar run={run} raw={raw} />
+      <PipelineBar run={run} raw={raw} detailMode={detailMode} />
 
       <div className="diff" data-testid="redaction-diff">
         <section className="pane pane-raw" aria-labelledby="pane-raw-title">
@@ -543,7 +557,9 @@ function RunDetail({
             <RedactedText text={raw} spans={run.spans} label="Original HR note with private values highlighted" testId="run-raw" />
           ) : (
             <p className="diff-text diff-missing" data-testid="run-raw-missing">
-              This note was entered in an earlier session. Only the sanitized prompt and its SHA-256 fingerprint were saved.
+              {plain
+                ? 'This note was entered in an earlier session. Only the redacted copy and its approval record were saved.'
+                : 'This note was entered in an earlier session. Only the sanitized prompt and its SHA-256 fingerprint were saved.'}
             </p>
           )}
           <footer className="pane-foot">
@@ -559,24 +575,28 @@ function RunDetail({
             <span className="pane-icon pane-icon-clean" aria-hidden="true">
               <TokenIcon />
             </span>
-            <h3 id="pane-clean-title">{run.status === 'blocked_policy' || run.route ? 'Local copy' : 'Sanitized prompt'}</h3>
-            {run.leaks === 0 && <span className="pill pill-verified">Zero raw PII sent</span>}
+            <h3 id="pane-clean-title">
+              {run.status === 'blocked_policy' || run.route ? 'Local copy' : plain ? 'Redacted copy for AI' : 'Sanitized prompt'}
+            </h3>
+            {run.leaks === 0 && <span className="pill pill-verified">{plain ? 'Zero personal data sent' : 'Zero raw PII sent'}</span>}
           </header>
           <SanitizedText text={run.sanitized} withheld={run.withheld} testId="run-sanitized" />
           <footer className="pane-foot">
-            <button
-              type="button"
-              className="pill pill-hash pill-copy mono"
-              title={`Copy SHA-256 hash: ${run.sanitized_sha256}`}
-              onClick={() => void copyText(run.sanitized_sha256, 'SHA-256 hash', notify)}
-              data-testid="copy-sha256"
-            >
-              <span className="sr-only">Copy </span>sha256 {run.sanitized_sha256.slice(0, 12)}…
-            </button>
+            {!plain && (
+              <button
+                type="button"
+                className="pill pill-hash pill-copy mono"
+                title={`Copy SHA-256 hash: ${run.sanitized_sha256}`}
+                onClick={() => void copyText(run.sanitized_sha256, 'SHA-256 hash', notify)}
+                data-testid="copy-sha256"
+              >
+                <span className="sr-only">Copy </span>sha256 {run.sanitized_sha256.slice(0, 12)}…
+              </button>
+            )}
             <button
               type="button"
               className="btn-inline-copy"
-              onClick={() => void copyText(run.sanitized, 'sanitized prompt', notify)}
+              onClick={() => void copyText(run.sanitized, plain ? 'redacted prompt' : 'sanitized prompt', notify)}
               data-testid="copy-sanitized"
             >
               Copy
@@ -613,21 +633,21 @@ function RunDetail({
 
       {run.status === 'pending_human_approval' ? (
         <>
-          <DecisionForm run={run} rules={rules} notify={notify} />
-          {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} />}
-          {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} />}
+          <DecisionForm run={run} rules={rules} notify={notify} detailMode={detailMode} />
+          {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
+          {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
         </>
       ) : (
         <>
-          {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} />}
-          {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} />}
-          {run.status === 'edits_requested' && <ClarifyForm run={run} rules={rules} notify={notify} />}
-          {run.status === 'finance_countersign' && <CountersignBar run={run} rules={rules} notify={notify} />}
+          {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
+          {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
+          {run.status === 'edits_requested' && <ClarifyForm run={run} rules={rules} notify={notify} detailMode={detailMode} />}
+          {run.status === 'finance_countersign' && <CountersignBar run={run} rules={rules} notify={notify} detailMode={detailMode} />}
         </>
       )}
 
       <div className="run-more">
-        <JudgmentBoundary profile={profile} />
+        <JudgmentBoundary profile={profile} detailMode={detailMode} />
 
         {run.checklist.length > 0 && (
           <section className="subcard" aria-labelledby="checklist-title">
@@ -680,7 +700,7 @@ function RunDetail({
       </div>
 
       <details className="details">
-        <summary>OpenTelemetry spans ({run.otel.length})</summary>
+        <summary>{plain ? `Technical trace (${run.otel.length})` : `OpenTelemetry spans (${run.otel.length})`}</summary>
         <table className="table">
           <caption className="sr-only">Spans for {run.id}</caption>
           <thead>
@@ -712,11 +732,12 @@ const BOUNDARY = [
   ['Direct HRIS / payroll writes', 'Only an authorized person can change HR or payroll records.'],
 ];
 
-function JudgmentBoundary({ profile }: { profile: Profile }) {
+function JudgmentBoundary({ profile, detailMode }: { profile: Profile; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   return (
     <section className="subcard boundary" aria-labelledby="boundary-title" data-testid="judgment-boundary">
       <h3 id="boundary-title" className="subcard-title">
-        <LockIcon aria-hidden="true" /> EU AI Act Art. 14 Human Judgment Boundary
+        <LockIcon aria-hidden="true" /> {plain ? 'Human-Only Decisions (EU AI Act Art. 14)' : 'EU AI Act Art. 14 Human Judgment Boundary'}
       </h3>
       <p className="muted small">AI can help draft a checklist. These decisions and changes stay with people.</p>
       <ul className="boundary-list">
@@ -764,7 +785,8 @@ function JudgmentBoundary({ profile }: { profile: Profile }) {
 }
 
 // ------------------------------------------------------------------ live notes scan hint
-function NotesScanHint({ text, rules, testId = 'notes-scan-hint' }: { text: string; rules: CustomRule[]; testId?: string }) {
+function NotesScanHint({ text, rules, testId = 'notes-scan-hint', detailMode = 'less' }: { text: string; rules: CustomRule[]; testId?: string; detailMode?: DetailMode }) {
+  const plain = detailMode === 'less';
   const { scan, error, pending } = useLiveScan(text, undefined, rules);
   const withheld = scan?.result.withheld.reduce((n, w) => n + w.count, 0) ?? 0;
   return (
@@ -773,21 +795,22 @@ function NotesScanHint({ text, rules, testId = 'notes-scan-hint' }: { text: stri
         ? error
         : scan
           ? withheld > 0
-            ? `PII firewall preview: ${withheld} ${withheld === 1 ? 'value' : 'values'} will be replaced by vault tokens · ${leakLabel(scan.result.leaks)}`
-            : `PII firewall preview: 0 sensitive values detected · ${leakLabel(scan.result.leaks)}`
+            ? `${plain ? 'Privacy shield preview' : 'PII firewall preview'}: ${withheld} ${withheld === 1 ? 'value' : 'values'} will be replaced by vault tokens · ${leakLabel(scan.result.leaks)}`
+            : `${plain ? 'Privacy shield preview' : 'PII firewall preview'}: 0 sensitive values detected · ${leakLabel(scan.result.leaks)}`
           : 'Scanning notes locally...'}
     </p>
   );
 }
 
 // ------------------------------------------------------------------ decision bar
-const DECISIONS: { v: HumanDecision['decision']; label: string; hint: string; tone: string; Icon: typeof SealIcon }[] = [
-  { v: 'approve', label: 'Approve & Seal SHA-256 Receipt', hint: 'Sign off and save a verifiable audit record', tone: 'approve', Icon: SealIcon },
-  { v: 'request_edit', label: 'Request Clarification', hint: 'Send back to the requester with notes', tone: 'clarify', Icon: ReturnIcon },
-  { v: 'reject', label: 'Block / Escalate', hint: 'Stop this case and record why', tone: 'block', Icon: EscalateIcon },
+const DECISIONS: { v: HumanDecision['decision']; label: string; plainLabel: string; hint: string; tone: string; Icon: typeof SealIcon }[] = [
+  { v: 'approve', label: 'Approve & Seal SHA-256 Receipt', plainLabel: 'Approve & Save Proof', hint: 'Sign off and save a verifiable audit record', tone: 'approve', Icon: SealIcon },
+  { v: 'request_edit', label: 'Request Clarification', plainLabel: 'Request Clarification', hint: 'Send back to the requester with notes', tone: 'clarify', Icon: ReturnIcon },
+  { v: 'reject', label: 'Block / Escalate', plainLabel: 'Block / Escalate', hint: 'Stop this case and record why', tone: 'block', Icon: EscalateIcon },
 ];
 
-function DecisionForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void }) {
+function DecisionForm({ run, rules, notify, detailMode }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const [decision, setDecision] = useState<HumanDecision['decision'] | ''>('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -796,7 +819,11 @@ function DecisionForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomR
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!decision) {
-      setErr('Choose Approve & Seal, Request Clarification, or Block / Escalate first.');
+      setErr(
+        plain
+          ? 'Choose Approve & Save Proof, Request Clarification, or Block / Escalate first.'
+          : 'Choose Approve & Seal, Request Clarification, or Block / Escalate first.',
+      );
       return;
     }
     setBusy(true);
@@ -819,14 +846,14 @@ function DecisionForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomR
           <span className="decision-legend-hint">One case at a time, signed by Elena Vance (HRBP Approver)</span>
         </legend>
         <div className="decision-options">
-          {DECISIONS.map(({ v, label, hint, tone, Icon }) => (
+          {DECISIONS.map(({ v, label, plainLabel, hint, tone, Icon }) => (
             <label key={v} className={`decision-option decision-${tone}`}>
               <input type="radio" name={`decision-${run.id}`} value={v} checked={decision === v} onChange={() => setDecision(v)} data-testid={`decision-${v}`} />
               <span className="decision-icon" aria-hidden="true">
                 <Icon />
               </span>
               <span className="decision-text">
-                <span className="decision-label">{label}</span>
+                <span className="decision-label">{plain ? plainLabel : label}</span>
                 <span className="decision-hint">{hint}</span>
               </span>
             </label>
@@ -845,14 +872,15 @@ function DecisionForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomR
           <span>Record decision</span>
         </button>
       </div>
-      {notes.trim().length > 0 && <NotesScanHint text={notes} rules={rules} />}
+      {notes.trim().length > 0 && <NotesScanHint text={notes} rules={rules} detailMode={detailMode} />}
       <p role="alert" className="alert-slot">{err}</p>
     </form>
   );
 }
 
 // ------------------------------------------------------------------ clarification & finance countersign
-function ClarificationThread({ clarifications, onOpenReceipt }: { clarifications: ClarificationEntry[]; onOpenReceipt?: (seq: number) => void }) {
+function ClarificationThread({ clarifications, onOpenReceipt, detailMode }: { clarifications: ClarificationEntry[]; onOpenReceipt?: (seq: number) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   return (
     <section className="clarify-thread" aria-label="Clarification history" data-testid="clarification-thread">
       <h3 className="section-label">
@@ -871,7 +899,7 @@ function ClarificationThread({ clarifications, onOpenReceipt }: { clarifications
                 className="receipt-jump mono num"
                 onClick={() => onOpenReceipt?.(entry.receipt_seq)}
               >
-                receipt #{entry.receipt_seq}
+                {plain ? `record #${entry.receipt_seq}` : `receipt #${entry.receipt_seq}`}
               </button>
             </div>
             <p className="clarify-body">{entry.message}</p>
@@ -882,7 +910,7 @@ function ClarificationThread({ clarifications, onOpenReceipt }: { clarifications
   );
 }
 
-function ClarifyForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void }) {
+function ClarifyForm({ run, rules, notify, detailMode }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void; detailMode: DetailMode }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -933,7 +961,7 @@ function ClarifyForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomRu
         autoComplete="off"
         data-testid="clarify-input"
       />
-      {msg.trim().length > 0 && <NotesScanHint text={msg} rules={rules} testId="clarify-scan-hint" />}
+      {msg.trim().length > 0 && <NotesScanHint text={msg} rules={rules} testId="clarify-scan-hint" detailMode={detailMode} />}
       <div className="row-actions">
         <button type="submit" className="btn btn-primary" disabled={busy || !msg.trim()} data-testid="clarify-submit">
           Resubmit for HRBP review
@@ -944,7 +972,8 @@ function ClarifyForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomRu
   );
 }
 
-function CountersignBar({ run, rules, notify }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void }) {
+function CountersignBar({ run, rules, notify, detailMode }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -972,7 +1001,9 @@ function CountersignBar({ run, rules, notify }: { run: WorkflowRun; rules: Custo
           <SealIcon aria-hidden="true" /> Finance countersign required
         </h3>
         <p className="muted small">
-          People Ops approved this case. Record Finance sign-off to seal the final SHA-256 audit receipt.
+          {plain
+            ? 'People Ops approved this case. Record Finance sign-off to save the final approval proof.'
+            : 'People Ops approved this case. Record Finance sign-off to seal the final SHA-256 audit receipt.'}
         </p>
       </div>
       <div className="decision-commit">
@@ -995,16 +1026,17 @@ function CountersignBar({ run, rules, notify }: { run: WorkflowRun; rules: Custo
         </div>
         <button type="submit" className="btn btn-primary decision-submit" disabled={busy} data-testid="countersign-submit">
           <SealIcon aria-hidden="true" />
-          <span>Finance Countersign &amp; Seal</span>
+          <span>{plain ? 'Finance Countersign & Save' : 'Finance Countersign & Seal'}</span>
         </button>
       </div>
-      {notes.trim().length > 0 && <NotesScanHint text={notes} rules={rules} testId="countersign-scan-hint" />}
+      {notes.trim().length > 0 && <NotesScanHint text={notes} rules={rules} testId="countersign-scan-hint" detailMode={detailMode} />}
       <p role="alert" className="alert-slot">{err}</p>
     </form>
   );
 }
 
-function DecisionRecord({ history, onOpenReceipt }: { history: HumanDecision[]; onOpenReceipt?: (seq: number) => void }) {
+function DecisionRecord({ history, onOpenReceipt, detailMode }: { history: HumanDecision[]; onOpenReceipt?: (seq: number) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const d = history[history.length - 1];
   const prior = history.slice(0, -1);
   const tone = d.decision === 'approve' ? 'done' : d.decision === 'reject' ? 'block' : 'you';
@@ -1030,15 +1062,15 @@ function DecisionRecord({ history, onOpenReceipt }: { history: HumanDecision[]; 
             </div>
           )}
           <div>
-            <dt>Receipt</dt>
+            <dt>{plain ? 'Approval proof' : 'Receipt'}</dt>
             <dd className="mono">
               <button
                 type="button"
                 className="receipt-jump mono num"
                 onClick={() => onOpenReceipt?.(d.receipt_seq)}
-                title={`Open receipt #${d.receipt_seq} in Audit Ledger`}
+                title={plain ? `Open approval record #${d.receipt_seq}` : `Open receipt #${d.receipt_seq} in Audit Ledger`}
               >
-                #{d.receipt_seq} · {d.receipt_hash.slice(0, 24)}…
+                {plain ? `Record #${d.receipt_seq}` : `#${d.receipt_seq} · ${d.receipt_hash.slice(0, 24)}…`}
               </button>
             </dd>
           </div>
@@ -1075,6 +1107,7 @@ function Composer({
   handoffText,
   onConsumeHandoff,
   promptRef,
+  detailMode,
 }: {
   profile: Profile;
   snap: Snapshot;
@@ -1083,7 +1116,9 @@ function Composer({
   handoffText?: string | null;
   onConsumeHandoff?: () => void;
   promptRef: React.RefObject<HTMLTextAreaElement | null>;
+  detailMode: DetailMode;
 }) {
+  const plain = detailMode === 'less';
   const [title, setTitle] = useState(handoffText ? 'Note sent to Workflow Desk' : profile.sample_workflow_title);
   const [text, setText] = useState(handoffText ?? profile.sample_workflow_prompt);
   const [role, setRole] = useState<RoleId>('people_ops');
@@ -1133,7 +1168,11 @@ function Composer({
     <form className="composer card" onSubmit={run} aria-labelledby="composer-title" data-testid="composer">
       <div className="card-head">
         <h2 id="composer-title">New HR request</h2>
-        <p className="muted small">The firewall replaces private values with tokens before drafting. A person reviews each proposal.</p>
+        <p className="muted small">
+          {plain
+            ? 'The privacy shield replaces private details with placeholders before drafting. A person reviews each proposal.'
+            : 'The firewall replaces private values with tokens before drafting. A person reviews each proposal.'}
+        </p>
       </div>
       <div className="composer-grid">
         <div className="composer-meta-row">

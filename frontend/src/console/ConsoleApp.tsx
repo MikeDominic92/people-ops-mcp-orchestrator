@@ -11,7 +11,7 @@ import { Walkthrough } from '../components/Walkthrough';
 import { DEFAULT_PROFILE, GOLDEN_PATH_TEXT, PROFILES } from '../engine/seedData';
 import { queueOrder, statusLine, turnCounts, turnOf, type QueueFilter } from '../engine/selectors';
 import { sodViolations } from '../engine/rbac';
-import { consumeHandoff, engine } from '../engine/store';
+import { consumeHandoff, engine, readPrefs, type DetailMode } from '../engine/store';
 import type { Turn, ViewKey, WorkflowRun } from '../engine/types';
 import { ArchitectureView } from '../views/ArchitectureView';
 import { LedgerView } from '../views/LedgerView';
@@ -91,6 +91,7 @@ export default function ConsoleApp() {
   const handoffCheckedRef = useRef(false);
 
   const profileId = snap.prefs.profile;
+  const detailMode = snap.prefs.detailMode;
   const profile = useMemo(() => PROFILES.find((p) => p.id === profileId) ?? PROFILES[0], [profileId]);
   const runs = useMemo(() => snap.workflows.filter((w) => w.profile_id === profile.id), [snap.workflows, profile.id]);
   const visibleQueueRuns = useMemo(() => applyQueueFilter(runs, queueFilter, queueTurnGroup), [runs, queueFilter, queueTurnGroup]);
@@ -115,19 +116,40 @@ export default function ConsoleApp() {
   const badges = useMemo<Partial<Record<ViewKey, RailBadge>>>(() => {
     const b: Partial<Record<ViewKey, RailBadge>> = {
       workflows: { value: String(counts.you), tone: counts.you ? 'you' : 'quiet', desc: `${counts.you} waiting on you` },
-      pii: { value: String(detectorsOn), tone: 'quiet', desc: `${detectorsOn} of 9 detectors on in the lab` },
-      ledger: { value: String(snap.receipts.length), tone: 'quiet', desc: `${snap.receipts.length} receipts in the chain` },
+      pii: {
+        value: String(detectorsOn),
+        tone: 'quiet',
+        desc: detailMode === 'less' ? `${detectorsOn} of 9 redaction rules active` : `${detectorsOn} of 9 detectors on in the lab`,
+      },
+      ledger: {
+        value: String(snap.receipts.length),
+        tone: 'quiet',
+        desc: detailMode === 'less' ? `${snap.receipts.length} saved approval records` : `${snap.receipts.length} receipts in the chain`,
+      },
     };
-    if (conflicts) b.mcp = { value: String(conflicts), tone: 'blocked', desc: `${conflicts} separation-of-duties ${conflicts === 1 ? 'conflict' : 'conflicts'}` };
+    if (conflicts) {
+      b.mcp = {
+        value: String(conflicts),
+        tone: 'blocked',
+        desc:
+          detailMode === 'less'
+            ? `${conflicts} two-person approval ${conflicts === 1 ? 'conflict' : 'conflicts'}`
+            : `${conflicts} separation-of-duties ${conflicts === 1 ? 'conflict' : 'conflicts'}`,
+      };
+    }
     return b;
-  }, [counts.you, detectorsOn, snap.receipts.length, conflicts]);
+  }, [counts.you, detectorsOn, snap.receipts.length, conflicts, detailMode]);
 
   useLayoutEffect(() => {
-    // The store can outlive a route change. Honor the landing theme and scenario on re-entry.
+    // The store can outlive a route change. Honor the landing theme, detail mode, and scenario on re-entry.
     const prefs = engine.getSnapshot().prefs;
+    const stored = readPrefs();
     const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     const profile = profileFromUrl() ?? prefs.profile;
-    if (profile !== prefs.profile || theme !== prefs.theme) engine.setPrefs({ profile, theme });
+    const storedDetail = stored.detailMode;
+    if (profile !== prefs.profile || theme !== prefs.theme || storedDetail !== prefs.detailMode) {
+      engine.setPrefs({ profile, theme, detailMode: storedDetail });
+    }
     void engine.boot();
     return () => window.clearTimeout(toastTimer.current);
   }, []);
@@ -244,6 +266,10 @@ export default function ConsoleApp() {
     engine.setPrefs({ theme: snap.prefs.theme === 'dark' ? 'light' : 'dark' });
   }, [snap.prefs.theme]);
 
+  const setDetailMode = useCallback((mode: DetailMode) => {
+    engine.setPrefs({ detailMode: mode });
+  }, []);
+
   const toggleRail = useCallback(() => {
     setRailCollapsed((v) => !v);
   }, []);
@@ -354,6 +380,7 @@ export default function ConsoleApp() {
       data-profile={profile.id}
       data-ready={ready ? 'true' : 'false'}
       data-rail-collapsed={railCollapsed ? 'true' : 'false'}
+      data-detail-mode={detailMode}
     >
       <a href="#workspace" className="skip-link">Skip to workspace</a>
       <TurnStrip
@@ -365,6 +392,8 @@ export default function ConsoleApp() {
         onProfile={switchProfile}
         theme={snap.prefs.theme}
         onTheme={toggleTheme}
+        detailMode={detailMode}
+        onDetailMode={setDetailMode}
         onGolden={runGolden}
         goldenBusy={golden || !ready}
         onScorecard={() => setScoreOpen(true)}
@@ -381,7 +410,16 @@ export default function ConsoleApp() {
         view={view}
         onView={go}
         badges={ready ? badges : {}}
-        engineNote={snap.persistence === 'memory' ? 'Local browser engine · In-memory' : 'Local browser engine · IndexedDB'}
+        engineNote={
+          detailMode === 'less'
+            ? snap.persistence === 'memory'
+              ? 'Saved in this browser tab'
+              : 'Private browser storage'
+            : snap.persistence === 'memory'
+              ? 'Local browser engine · In-memory'
+              : 'Local browser engine · IndexedDB'
+        }
+        detailMode={detailMode}
         collapsed={railCollapsed}
         onToggleCollapse={toggleRail}
         onOpenSearch={openSearch}
@@ -407,19 +445,22 @@ export default function ConsoleApp() {
             handoffText={handoffText}
             onConsumeHandoff={handleConsumeHandoff}
             composerFocusSignal={composerFocusSignal}
+            detailMode={detailMode}
           />
         )}
-        {ready && view === 'pii' && <PiiView snap={snap} profile={profile} notify={notify} onSendToDesk={handleSendToDesk} />}
-        {ready && view === 'mcp' && <McpView snap={snap} notify={notify} />}
+        {ready && view === 'pii' && <PiiView snap={snap} profile={profile} notify={notify} onSendToDesk={handleSendToDesk} detailMode={detailMode} />}
+        {ready && view === 'mcp' && <McpView snap={snap} notify={notify} detailMode={detailMode} onDetailMode={setDetailMode} />}
         {ready && view === 'ledger' && (
           <LedgerView
             snap={snap}
             notify={notify}
             selectedReceiptSeq={selectedReceiptSeq}
             onClearSelectedReceipt={clearSelectedReceipt}
+            detailMode={detailMode}
+            onDetailMode={setDetailMode}
           />
         )}
-        {ready && view === 'architecture' && <ArchitectureView snap={snap} />}
+        {ready && view === 'architecture' && <ArchitectureView snap={snap} detailMode={detailMode} />}
       </main>
       <TurnQueue
         runs={runs}
@@ -443,6 +484,7 @@ export default function ConsoleApp() {
         receipts={snap.receipts}
         activeProfileId={profile.id}
         theme={snap.prefs.theme}
+        detailMode={detailMode}
         railCollapsed={railCollapsed}
         onOpenRun={openRun}
         onOpenReceipt={openReceipt}
@@ -451,6 +493,7 @@ export default function ConsoleApp() {
         onGolden={runGolden}
         onNewRequest={handleFocusComposer}
         onToggleTheme={toggleTheme}
+        onDetailMode={setDetailMode}
         onOpenInbox={openInbox}
         onOpenWalkthrough={() => setTourOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}

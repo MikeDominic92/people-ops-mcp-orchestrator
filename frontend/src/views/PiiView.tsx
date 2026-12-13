@@ -8,7 +8,7 @@ import claims from '../data/claims.json';
 import { scanKey, useLiveScan, type LiveScan } from '../hooks';
 import { CUSTOM_LIMITS, DEFAULT_POLICY, DETECTOR_LABEL, DETECTOR_ORDER } from '../engine/pii-core';
 import { SCAN_TIMEOUT_MS } from '../engine/piiClient';
-import { engine, validateCustomPattern, type Snapshot } from '../engine/store';
+import { engine, validateCustomPattern, type DetailMode, type Snapshot } from '../engine/store';
 import type { CustomRule, DetectorKey, Policy, Profile } from '../engine/types';
 
 interface Props {
@@ -16,6 +16,7 @@ interface Props {
   profile: Profile;
   notify: (m: string) => void;
   onSendToDesk?: (text: string) => void;
+  detailMode?: DetailMode;
 }
 
 const CHECKSUM_SAMPLE =
@@ -111,7 +112,8 @@ function useLabEditor(preset: string, policy: Policy, rules: CustomRule[]) {
 
 const NO_DETECTORS: Policy = Object.fromEntries(DETECTOR_ORDER.map((k) => [k, false])) as Policy;
 
-export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
+export function PiiView({ snap, profile, notify, onSendToDesk, detailMode = 'less' }: Props) {
+  const plain = detailMode === 'less';
   const policy = snap.prefs.policy;
   const { text, load, runFault, fault, scan, error, pending } = useLabEditor(profile.sample_pii_input, policy, snap.rules);
   const total = scan?.result.spans.length ?? 0;
@@ -125,10 +127,12 @@ export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
     <section aria-labelledby="pii-title" className="view view-pii" data-testid="view-pii">
       <header className="view-head">
         <div>
-          <p className="eyebrow">Local scan · No external AI calls</p>
-          <h1 id="pii-title">PII Firewall Lab</h1>
+          <p className="eyebrow">{plain ? 'Private on-device scan · No external AI calls' : 'Local scan · No external AI calls'}</p>
+          <h1 id="pii-title">{plain ? 'Redaction Rules' : 'PII Firewall Lab'}</h1>
           <p className="lead">
-            GuardFlow replaces sensitive values with keyed HMAC-SHA256 vault tokens, then checks the text again for leaks.
+            {plain
+              ? 'GuardFlow replaces personal details with local placeholders right in your browser, then checks the text again to confirm zero leaks.'
+              : 'GuardFlow replaces sensitive values with keyed HMAC-SHA256 vault tokens, then checks the text again for leaks.'}
           </p>
         </div>
       </header>
@@ -153,7 +157,7 @@ export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
         </div>
       </section>
 
-      <ExecutiveSummary scan={scan} fault={fault} limited={limited} error={error} />
+      <ExecutiveSummary scan={scan} fault={fault} limited={limited} error={error} detailMode={detailMode} />
 
       <div className="lab-grid">
         <section className="card lab-card" aria-labelledby="lab-input-title">
@@ -229,15 +233,15 @@ export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
               <h3 className="section-label">{blocked || route ? 'Local copy · No AI routing' : 'Prompt after token replacement'}</h3>
               <SanitizedText text={scan.result.sanitized} withheld={scan.result.withheld} testId="pii-sanitized" />
               <div className="pii-hash-row">
-                <p className="pill pill-hash mono hash-wrap">sha256 {scan.result.sanitized_sha256}</p>
+                {!plain && <p className="pill pill-hash mono hash-wrap">sha256 {scan.result.sanitized_sha256}</p>}
                 {!emptyNote && (
                   <button
                     type="button"
                     className="btn btn-quiet btn-small"
-                    onClick={() => void copyText(scan.result.sanitized, 'sanitized output', notify)}
+                    onClick={() => void copyText(scan.result.sanitized, plain ? 'redacted output' : 'sanitized output', notify)}
                     data-testid="pii-copy-sanitized"
                   >
-                    Copy sanitized
+                    {plain ? 'Copy redacted' : 'Copy sanitized'}
                   </button>
                 )}
               </div>
@@ -262,12 +266,24 @@ export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
             <dl className="gates" data-testid="pii-gates">
               <div className={blocked ? 'gate gate-blocked' : 'gate gate-clear'}>
                 <dt>Prompt injection</dt>
-                <dd data-testid="gate-injection">{blocked ? `blocked_policy (${scan.result.injection.join(', ')})` : 'Clear'}</dd>
+                <dd data-testid="gate-injection">
+                  {blocked
+                    ? plain
+                      ? `Blocked by safety policy (${scan.result.injection.join(', ')})`
+                      : `blocked_policy (${scan.result.injection.join(', ')})`
+                    : 'Clear'}
+                </dd>
               </div>
               <div className={blocked ? 'gate gate-blocked' : route ? 'gate gate-rule' : 'gate gate-governed'}>
                 <dt>Workflow routing</dt>
                 <dd data-testid="gate-route">
-                  {blocked ? 'Stopped before any AI call.' : route ? `no_ai_deterministic_rule ${route.rule} · ${route.reason}` : 'A person reviews any proposed draft.'}
+                  {blocked
+                    ? 'Stopped before any AI call.'
+                    : route
+                      ? plain
+                        ? `Answered by local HR rule ${route.rule} · ${route.reason}`
+                        : `no_ai_deterministic_rule ${route.rule} · ${route.reason}`
+                      : 'A person reviews any proposed draft.'}
                 </dd>
               </div>
             </dl>
@@ -276,19 +292,21 @@ export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
       )}
 
       <div className="lab-grid">
-        <PolicyToggles policy={policy} notify={notify} />
-        <CustomRules rules={snap.rules} text={text} notify={notify} />
+        <PolicyToggles policy={policy} notify={notify} detailMode={detailMode} />
+        <CustomRules rules={snap.rules} text={text} notify={notify} detailMode={detailMode} />
       </div>
     </section>
   );
 }
 
-function ExecutiveSummary({ scan, fault, limited, error }: {
+function ExecutiveSummary({ scan, fault, limited, error, detailMode }: {
   scan: LiveScan | null;
   fault?: Fault;
   limited: boolean;
   error: string;
+  detailMode: DetailMode;
 }) {
+  const plain = detailMode === 'less';
   const result = scan?.result;
   const count = result?.spans.length;
   const tokens = result?.withheld.reduce((sum, item) => sum + item.tokens.length, 0) ?? 0;
@@ -303,21 +321,27 @@ function ExecutiveSummary({ scan, fault, limited, error }: {
       <div className="card-head-row">
         <h2 id="summary-title" className="card-title"><ShieldIcon /> Executive Outcome Summary</h2>
         {result && !result.leaks && !limited
-          ? <span className="pill pill-verified">Zero raw PII sent to external AI</span>
+          ? <span className="pill pill-verified">{plain ? 'Zero personal data sent to AI' : 'Zero raw PII sent to external AI'}</span>
           : <span className="pill">Local only · No external AI call</span>}
       </div>
       <div role="status" aria-atomic="true">
         {result ? (
           <>
             <p className="num">
-              <strong>{count} sensitive {count === 1 ? 'span' : 'spans'} withheld locally</strong>
+              <strong>
+                {plain
+                  ? `${count} sensitive ${count === 1 ? 'detail' : 'details'} replaced locally`
+                  : `${count} sensitive ${count === 1 ? 'span' : 'spans'} withheld locally`}
+              </strong>
               {' · '}{leakLabel(result.leaks)}
-              {limited ? ' · Only active detectors were checked' : tokens > 0 && ` · ${tokens} HMAC-SHA256 vault ${tokens === 1 ? 'token' : 'tokens'}`}
+              {limited
+                ? ' · Only active detectors were checked'
+                : !plain && tokens > 0 && ` · ${tokens} HMAC-SHA256 vault ${tokens === 1 ? 'token' : 'tokens'}`}
             </p>
             {blocked ? (
               <p className="banner banner-block">
                 <span>
-                  <code>blocked_policy</code>{' · '}
+                  {plain ? <strong>Blocked by safety policy</strong> : <code>blocked_policy</code>}{' · '}
                   {scan.text === EXFILTRATION
                     ? 'Policy firewall blocked an adversarial exfiltration prompt before external AI routing.'
                     : 'Policy firewall blocked instructions that tried to bypass safeguards before external AI routing.'}
@@ -326,12 +350,16 @@ function ExecutiveSummary({ scan, fault, limited, error }: {
             ) : route ? (
               <p className="banner banner-done">
                 <span>
-                  <code>no_ai_deterministic_rule {route.rule}</code>{' · '}
+                  {plain ? <strong>Answered by local HR rule {route.rule}</strong> : <code>no_ai_deterministic_rule {route.rule}</code>}{' · '}
                   {route.reason}
                 </span>
               </p>
             ) : lookalikes ? (
-              <p className="banner banner-done">SSN format and Luhn (Mod-10) checks left {visible} of {lookalikes.length} lookalikes readable.</p>
+              <p className="banner banner-done">
+                {plain
+                  ? `Format checks kept ${visible} of ${lookalikes.length} lookalikes readable.`
+                  : `SSN format and Luhn (Mod-10) checks left ${visible} of ${lookalikes.length} lookalikes readable.`}
+              </p>
             ) : fault?.customRules ? (
               <p className={customToken && !result.leaks && rejection ? 'banner banner-done' : 'banner banner-block'}>
                 <span>
@@ -351,18 +379,19 @@ function ExecutiveSummary({ scan, fault, limited, error }: {
       <p className="muted small num">
         <strong>Verified benchmark</strong>
         {' · '}{claims.passed_cases}/{claims.total_cases} evals passed
-        {' · '}{percent(claims.pii_redaction_recall)} PII recall
-        {' · '}{percent(claims.pii_redaction_precision)} PII precision
+        {' · '}{percent(claims.pii_redaction_recall)} {plain ? 'redaction recall' : 'PII recall'}
+        {' · '}{percent(claims.pii_redaction_precision)} {plain ? 'redaction precision' : 'PII precision'}
       </p>
     </section>
   );
 }
 
-function PolicyToggles({ policy, notify }: { policy: Policy; notify: (m: string) => void }) {
+function PolicyToggles({ policy, notify, detailMode }: { policy: Policy; notify: (m: string) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const anyOff = DETECTOR_ORDER.some((k) => !policy[k]);
   return (
     <fieldset className="card fieldset" data-testid="policy-toggles">
-      <legend className="card-title">Detectors in this lab</legend>
+      <legend className="card-title">{plain ? 'Built-in redaction rules' : 'Detectors in this lab'}</legend>
       <div className="policy-head">
         <p className="muted small">These switches apply to edited notes. Fault demos and workflows use all built-in detectors.</p>
         <button
@@ -396,7 +425,8 @@ function PolicyToggles({ policy, notify }: { policy: Policy; notify: (m: string)
   );
 }
 
-function CustomRules({ rules, text, notify }: { rules: CustomRule[]; text: string; notify: (m: string) => void }) {
+function CustomRules({ rules, text, notify, detailMode }: { rules: CustomRule[]; text: string; notify: (m: string) => void; detailMode: DetailMode }) {
+  const plain = detailMode === 'less';
   const [name, setName] = useState('');
   const [pattern, setPattern] = useState('');
   const [touched, setTouched] = useState(false);
@@ -450,7 +480,7 @@ function CustomRules({ rules, text, notify }: { rules: CustomRule[]; text: strin
 
   return (
     <section aria-labelledby="rules-title" className="card" data-testid="custom-rules">
-      <h2 id="rules-title" className="card-title">Custom regex rules</h2>
+      <h2 id="rules-title" className="card-title">{plain ? 'Custom matching rules' : 'Custom regex rules'}</h2>
       <p className="muted small">
         Rules run inside the worker with an empty-match guard and a {CUSTOM_LIMITS.maxMatches}-match cap. A rule that hangs is stopped after {SCAN_TIMEOUT_MS / 1000} seconds and the worker restarts.
       </p>
@@ -559,7 +589,7 @@ function CustomRules({ rules, text, notify }: { rules: CustomRule[]; text: strin
           <input id="rule-name" className="input" value={name} onInput={(e) => setName(e.currentTarget.value)} onChange={() => undefined} spellCheck={false} autoComplete="off" placeholder="PROJECT_CODE" data-testid="rule-name" />
         </div>
         <div>
-          <label htmlFor="rule-pattern" className="field-label">Pattern (JavaScript regex)</label>
+          <label htmlFor="rule-pattern" className="field-label">{plain ? 'Pattern' : 'Pattern (JavaScript regex)'}</label>
           <input
             id="rule-pattern"
             className="input mono-input"

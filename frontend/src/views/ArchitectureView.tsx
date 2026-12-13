@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CategoryTable, CLAIMS, ClaimList, EVAL_TITLE, percent } from '../components/Claims';
-import type { Snapshot } from '../engine/store';
+import type { DetailMode, Snapshot } from '../engine/store';
 
 export const STAGES: [string, string][] = [
   ['Local Browser Tab', 'Enter an HR request. The original note stays in your browser.'],
@@ -83,7 +83,8 @@ function BackendStatus() {
   );
 }
 
-export function ArchitectureView({ snap }: { snap: Snapshot }) {
+export function ArchitectureView({ snap, detailMode = 'less' }: { snap: Snapshot; detailMode?: DetailMode }) {
+  const plain = detailMode === 'less';
   const [copiedSummary, setCopiedSummary] = useState(false);
   const copyTimer = useRef<number | undefined>(undefined);
 
@@ -113,11 +114,12 @@ export function ArchitectureView({ snap }: { snap: Snapshot }) {
     <section aria-labelledby="arch-title" className="view view-arch" data-testid="view-architecture">
       <header className="view-head">
         <div>
-          <p className="eyebrow">Security architecture</p>
-          <h1 id="arch-title">How GuardFlow protects employee data</h1>
+          <p className="eyebrow">{plain ? 'Privacy overview' : 'Security architecture'}</p>
+          <h1 id="arch-title">{plain ? 'How It Works' : 'How GuardFlow protects employee data'}</h1>
           <p className="lead">
-            GuardFlow masks the personally identifiable information (PII) it finds before preparing the AI prompt. A named reviewer decides
-            on pay, accommodations and changes to employee records.
+            {plain
+              ? 'GuardFlow removes personal employee details on your device before AI helps draft a checklist. A named reviewer decides on pay, accommodations, and changes to employee records.'
+              : 'GuardFlow masks the personally identifiable information (PII) it finds before preparing the AI prompt. A named reviewer decides on pay, accommodations and changes to employee records.'}
           </p>
         </div>
       </header>
@@ -145,7 +147,11 @@ export function ArchitectureView({ snap }: { snap: Snapshot }) {
           </div>
           <div>
             <dt>Saved in this browser</dt>
-            <dd>Your browser holds {snap.workflows.length} workflows and {snap.receipts.length} receipts. Each receipt links to the last with a SHA-256 hash so reviewers can detect edits.</dd>
+            <dd>
+              {plain
+                ? `Your browser holds ${snap.workflows.length} cases and ${snap.receipts.length} approval records. Each record links to the last so reviewers can spot any later edits.`
+                : `Your browser holds ${snap.workflows.length} workflows and ${snap.receipts.length} receipts. Each receipt links to the last with a SHA-256 hash so reviewers can detect edits.`}
+            </dd>
           </div>
           <div>
             <dt>Server connection</dt>

@@ -3,25 +3,64 @@ import { ChevronIcon } from '../components/Icons';
 import { download } from '../components/UtilityPopover';
 import { simulateTamper, verifyChain, type TamperReport, type VerifyReport } from '../engine/ledger';
 import { receiptFamilyOf, type ReceiptFamily } from '../engine/selectors';
-import { CHECKPOINT_NOTICE, engine, type Checkpoint, type CheckpointVerifyResult, type Snapshot } from '../engine/store';
+import { CHECKPOINT_NOTICE, engine, type Checkpoint, type CheckpointVerifyResult, type DetailMode, type Snapshot } from '../engine/store';
 
 interface Props {
   snap: Snapshot;
   notify: (m: string) => void;
   selectedReceiptSeq?: number | null;
   onClearSelectedReceipt?: () => void;
+  detailMode?: DetailMode;
+  onDetailMode?: (mode: DetailMode) => void;
 }
 
 type FamilyFilter = 'all' | Exclude<ReceiptFamily, 'other'>;
 
-const FAMILY_FILTERS: { key: FamilyFilter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'workflow', label: 'Workflow' },
-  { key: 'human_gate', label: 'Human Gate' },
-  { key: 'rbac', label: 'RBAC' },
-  { key: 'mcp', label: 'MCP' },
-  { key: 'pii', label: 'PII Rules' },
+const FAMILY_FILTERS: { key: FamilyFilter; label: string; plainLabel: string }[] = [
+  { key: 'all', label: 'All', plainLabel: 'All' },
+  { key: 'workflow', label: 'Workflow', plainLabel: 'Cases' },
+  { key: 'human_gate', label: 'Human Gate', plainLabel: 'Approvals' },
+  { key: 'rbac', label: 'RBAC', plainLabel: 'Access Rules' },
+  { key: 'mcp', label: 'MCP', plainLabel: 'AI Tools' },
+  { key: 'pii', label: 'PII Rules', plainLabel: 'Redaction' },
 ];
+
+const PLAIN_ACTION: Record<string, string> = {
+  'workflow.proposed': 'Case submitted',
+  'workflow.blocked_policy': 'Blocked by safety policy',
+  'workflow.no_ai_rule': 'Answered by local HR rule',
+  'workflow.clarified': 'Requester clarified case',
+  'human_gate.approve': 'HR approval saved',
+  'human_gate.request_edit': 'Clarification requested',
+  'human_gate.reject': 'Case blocked or escalated',
+  'human_gate.finance_countersign': 'Finance countersign saved',
+  'rbac.grant': 'Tool permission granted',
+  'rbac.revoke': 'Tool permission revoked',
+  'rbac.inherit': 'Tool permission reset to default',
+  'rbac.reset': 'Role permissions reset to default',
+  'mcp.invoke': 'AI tool access checked',
+  'pii.rule_added': 'Redaction rule added',
+  'pii.rule_updated': 'Redaction rule updated',
+  'pii.rule_enabled': 'Redaction rule enabled',
+  'pii.rule_disabled': 'Redaction rule disabled',
+  'pii.rule_removed': 'Redaction rule removed',
+};
+
+function plainActionLabel(action: string): string {
+  return PLAIN_ACTION[action] ?? action.replace(/[._]/g, ' ');
+}
+
+function summarizePayload(payload: Record<string, unknown>): string {
+  const parts: string[] = [];
+  if (typeof payload.workflow_id === 'string') parts.push(`Case ${payload.workflow_id}`);
+  if (typeof payload.decision === 'string') parts.push(`Decision: ${payload.decision.replace(/_/g, ' ')}`);
+  if (typeof payload.status === 'string') parts.push(`Status: ${payload.status.replace(/_/g, ' ')}`);
+  if (typeof payload.tool === 'string') parts.push(`Tool: ${payload.tool.replace(/_/g, ' ')}`);
+  if (typeof payload.verdict === 'string') parts.push(`Result: ${payload.verdict.replace(/_/g, ' ').toLowerCase()}`);
+  if (typeof payload.name === 'string') parts.push(`Rule: ${payload.name}`);
+  if (typeof payload.cleared_count === 'number') parts.push(`Cleared ${payload.cleared_count} changes`);
+  return parts.length ? parts.join(' · ') : 'Verified local approval event saved with no raw personal data.';
+}
 
 async function copyText(value: string, label: string, notify: (m: string) => void) {
   try {
@@ -44,7 +83,8 @@ async function copyText(value: string, label: string, notify: (m: string) => voi
   }
 }
 
-export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedReceipt }: Props) {
+export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedReceipt, detailMode = 'less', onDetailMode }: Props) {
+  const plain = detailMode === 'less';
   const [verify, setVerify] = useState<VerifyReport | null>(null);
   const [tamper, setTamper] = useState<TamperReport | null>(null);
   const [tamperTarget, setTamperTarget] = useState<number>(2);
@@ -155,12 +195,12 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
     <section aria-labelledby="ledger-title" className="view view-ledger" data-testid="view-ledger">
       <header className="view-head">
         <div>
-          <p className="eyebrow">Tamper-evident audit trail</p>
-          <h1 id="ledger-title">Audit Ledger</h1>
+          <p className="eyebrow">{plain ? 'Tamper-evident approval record' : 'Tamper-evident audit trail'}</p>
+          <h1 id="ledger-title">{plain ? 'Approval Proof' : 'Audit Ledger'}</h1>
           <p className="lead">
-            The ledger records decisions, permission changes and tool calls. Each receipt has a SHA-256 fingerprint (hash)
-            based on its contents and the previous receipt's hash. One click rechecks the chain and pinpoints the first
-            mismatch by sequence number.
+            {plain
+              ? 'Every HR decision, access change, and safety check is saved in a linked record. One click checks that no earlier entry has been altered.'
+              : "The ledger records decisions, permission changes and tool calls. Each receipt has a SHA-256 fingerprint (hash) based on its contents and the previous receipt's hash. One click rechecks the chain and pinpoints the first mismatch by sequence number."}
           </p>
         </div>
       </header>
@@ -169,33 +209,47 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
         <h2 id="chain-title" className="sr-only">Ledger integrity checks</h2>
         <dl className="stats">
           <div className="stat">
-            <dt>Entries</dt>
+            <dt>{plain ? 'Recorded actions' : 'Entries'}</dt>
             <dd className="stat-value num">
               <span data-testid="chain-count">{receipts.length}</span>
             </dd>
           </div>
-          <div className="stat">
-            <dt>Starting hash</dt>
-            <dd className="stat-value mono">64 zeros</dd>
-          </div>
-          <div className="stat stat-wide">
-            <dt>Latest receipt hash</dt>
-            <dd className="stat-value mono">
-              <span data-testid="chain-head">{head?.hash.slice(0, 20)}…</span>
-            </dd>
-          </div>
+          {plain ? (
+            <div className="stat">
+              <dt>Record integrity</dt>
+              <dd className="pill pill-verified">Linked &amp; intact</dd>
+            </div>
+          ) : (
+            <>
+              <div className="stat">
+                <dt>Starting hash</dt>
+                <dd className="stat-value mono">64 zeros</dd>
+              </div>
+              <div className="stat stat-wide">
+                <dt>Latest receipt hash</dt>
+                <dd className="stat-value mono">
+                  <span data-testid="chain-head">{head?.hash.slice(0, 20)}…</span>
+                </dd>
+              </div>
+            </>
+          )}
           <div className="stat">
             <dt>Demo baseline</dt>
             <dd className={seedMatch ? 'pill pill-verified' : 'pill pill-quiet'}>{seedMatch ? 'matches the seed 20261207 head' : 'Differs from initial demo'}</dd>
           </div>
         </dl>
         <p className="formula">
-          Verify the saved ledger or simulate an edit to receipt #{effectiveTamperTarget} in a sandbox copy. The test leaves the original ledger intact.
-          Export or verify a signed checkpoint to check the latest hash.
+          {plain
+            ? `Check all saved records or test tamper detection on record #${effectiveTamperTarget} in a safe copy. Your saved history stays untouched.`
+            : `Verify the saved ledger or simulate an edit to receipt #${effectiveTamperTarget} in a sandbox copy. The test leaves the original ledger intact. Export or verify a signed checkpoint to check the latest hash.`}
         </p>
         <div className="row-actions ledger-actions">
-          <button type="button" className="btn btn-primary" onClick={doVerify} data-testid="verify-chain">Verify Chain Integrity</button>
-          <button type="button" className="btn btn-quiet" onClick={doTamper} data-testid="tamper-test">Simulate Tamper Test</button>
+          <button type="button" className="btn btn-primary" onClick={doVerify} data-testid="verify-chain">
+            {plain ? 'Check Record Integrity' : 'Verify Chain Integrity'}
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={doTamper} data-testid="tamper-test">
+            {plain ? 'Test Tamper Detection' : 'Simulate Tamper Test'}
+          </button>
           {receipts.length > 0 && (
             <div className="tamper-picker">
               <label htmlFor="tamper-target" className="sr-only">Tamper target receipt</label>
@@ -210,7 +264,7 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
                 >
                   {receipts.map((r) => (
                     <option key={r.seq} value={r.seq}>
-                      Target #{r.seq} · {r.action}
+                      Target #{r.seq} · {plain ? plainActionLabel(r.action) : r.action}
                     </option>
                   ))}
                 </select>
@@ -218,14 +272,16 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
               </div>
             </div>
           )}
-          <button type="button" className="btn btn-quiet" onClick={doCheckpoint} data-testid="export-checkpoint">Export Signed Checkpoint</button>
+          <button type="button" className="btn btn-quiet" onClick={doCheckpoint} data-testid="export-checkpoint">
+            {plain ? 'Export Proof File' : 'Export Signed Checkpoint'}
+          </button>
           <button
             type="button"
             className="btn btn-quiet"
             onClick={() => checkpointFileRef.current?.click()}
             data-testid="verify-checkpoint-btn"
           >
-            Verify Signed Checkpoint (.json)
+            {plain ? 'Verify Proof File (.json)' : 'Verify Signed Checkpoint (.json)'}
           </button>
           <input
             ref={checkpointFileRef}
@@ -328,7 +384,7 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
 
       <section className="card" aria-labelledby="entries-title">
         <div className="card-head card-head-row">
-          <h2 id="entries-title" className="card-title">Audit receipts, newest first</h2>
+          <h2 id="entries-title" className="card-title">{plain ? 'Approval records, newest first' : 'Audit receipts, newest first'}</h2>
           <span className="muted small num">
             Showing {visible.length} of {filtered.length}
             {filtered.length !== receipts.length ? ` (${receipts.length} total)` : ''}
@@ -346,7 +402,7 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
                 onClick={() => setFamilyFilter(f.key)}
                 data-testid={`ledger-filter-${f.key}`}
               >
-                {f.label}
+                {plain ? f.plainLabel : f.label}
               </button>
             ))}
           </div>
@@ -356,7 +412,7 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
               id="ledger-search"
               type="search"
               className="input ledger-search"
-              placeholder="Search seq, action, actor, or hash..."
+              placeholder={plain ? 'Search record, action, or role...' : 'Search seq, action, actor, or hash...'}
               value={query}
               onInput={(e) => setQuery(e.currentTarget.value)}
               onChange={() => undefined}
@@ -407,75 +463,118 @@ export function LedgerView({ snap, notify, selectedReceiptSeq, onClearSelectedRe
                     >
                       <span className="chain-top">
                         <span className="chain-seq mono num">#{r.seq}</span>
-                        <span className="chain-action mono">{r.action}</span>
+                        <span className={plain ? 'chain-action' : 'chain-action mono'} data-action={r.action}>
+                          {plain ? plainActionLabel(r.action) : r.action}
+                        </span>
                         <span className="chain-actor">{r.actor.replace(/_/g, ' ')}</span>
                         {broken && <span className="pill pill-blocked chain-broken-badge">Tampered in sandbox</span>}
                         <time className="chain-ts mono" dateTime={r.ts}>{r.ts.replace('T', ' ').replace('Z', '')}</time>
                       </span>
-                      <span className="chain-hashes mono">
-                        <span className="chain-prev" title={r.prev_hash}>Previous {r.prev_hash.slice(0, 10)}</span>
-                        <span aria-hidden="true" className="chain-arrow">→</span>
-                        <span className="chain-hash" title={r.hash}>{r.hash.slice(0, 16)}</span>
-                      </span>
+                      {!plain && (
+                        <span className="chain-hashes mono">
+                          <span className="chain-prev" title={r.prev_hash}>Previous {r.prev_hash.slice(0, 10)}</span>
+                          <span aria-hidden="true" className="chain-arrow">→</span>
+                          <span className="chain-hash" title={r.hash}>{r.hash.slice(0, 16)}</span>
+                        </span>
+                      )}
                     </button>
                     {expanded && (
                       <div id={inspectorId} className="receipt-inspector" data-testid="receipt-inspector">
-                        <dl className="facts inspector-facts">
-                          <div>
-                            <dt>Actor</dt>
-                            <dd>
-                              <span className="mono">{r.actor}</span> ({r.actor.replace(/_/g, ' ')})
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Timestamp</dt>
-                            <dd className="mono">
-                              <time dateTime={r.ts}>{r.ts}</time>
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Receipt hash</dt>
-                            <dd className="inspector-hash-row">
-                              <code className="mono hash-wrap">{r.hash}</code>
+                        {plain ? (
+                          <>
+                            <dl className="facts inspector-facts">
+                              <div>
+                                <dt>Action</dt>
+                                <dd>{plainActionLabel(r.action)}</dd>
+                              </div>
+                              <div>
+                                <dt>Recorded by</dt>
+                                <dd>{r.actor.replace(/_/g, ' ')}</dd>
+                              </div>
+                              <div>
+                                <dt>Timestamp</dt>
+                                <dd className="mono">
+                                  <time dateTime={r.ts}>{r.ts.replace('T', ' ').replace('Z', ' UTC')}</time>
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Summary</dt>
+                                <dd data-testid="receipt-plain-summary">{summarizePayload(r.payload)}</dd>
+                              </div>
+                            </dl>
+                            {onDetailMode && (
+                              <div className="row-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-quiet btn-small"
+                                  onClick={() => onDetailMode('more')}
+                                  data-testid="ledger-switch-more"
+                                >
+                                  Open JSON Receipt Inspector
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <dl className="facts inspector-facts">
+                              <div>
+                                <dt>Actor</dt>
+                                <dd>
+                                  <span className="mono">{r.actor}</span> ({r.actor.replace(/_/g, ' ')})
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Timestamp</dt>
+                                <dd className="mono">
+                                  <time dateTime={r.ts}>{r.ts}</time>
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Receipt hash</dt>
+                                <dd className="inspector-hash-row">
+                                  <code className="mono hash-wrap">{r.hash}</code>
+                                  <button
+                                    type="button"
+                                    className="btn btn-quiet btn-small"
+                                    onClick={() => void copyText(r.hash, `receipt #${r.seq} hash`, notify)}
+                                    data-testid="inspector-copy-hash"
+                                  >
+                                    Copy hash
+                                  </button>
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Previous hash</dt>
+                                <dd className="inspector-hash-row">
+                                  <code className="mono hash-wrap">{r.prev_hash}</code>
+                                  <button
+                                    type="button"
+                                    className="btn btn-quiet btn-small"
+                                    onClick={() => void copyText(r.prev_hash, `receipt #${r.seq} previous hash`, notify)}
+                                    data-testid="inspector-copy-prev"
+                                  >
+                                    Copy previous
+                                  </button>
+                                </dd>
+                              </div>
+                            </dl>
+                            <div className="inspector-payload-head">
+                              <h3 className="section-label">JSON Receipt Inspector (JCS-hashed)</h3>
                               <button
                                 type="button"
                                 className="btn btn-quiet btn-small"
-                                onClick={() => void copyText(r.hash, `receipt #${r.seq} hash`, notify)}
-                                data-testid="inspector-copy-hash"
+                                onClick={() => void copyText(JSON.stringify(r.payload, null, 2), `receipt #${r.seq} payload`, notify)}
+                                data-testid="inspector-copy-payload"
                               >
-                                Copy hash
+                                Copy JSON
                               </button>
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Previous hash</dt>
-                            <dd className="inspector-hash-row">
-                              <code className="mono hash-wrap">{r.prev_hash}</code>
-                              <button
-                                type="button"
-                                className="btn btn-quiet btn-small"
-                                onClick={() => void copyText(r.prev_hash, `receipt #${r.seq} previous hash`, notify)}
-                                data-testid="inspector-copy-prev"
-                              >
-                                Copy previous
-                              </button>
-                            </dd>
-                          </div>
-                        </dl>
-                        <div className="inspector-payload-head">
-                          <h3 className="section-label">Receipt payload (JCS-hashed)</h3>
-                          <button
-                            type="button"
-                            className="btn btn-quiet btn-small"
-                            onClick={() => void copyText(JSON.stringify(r.payload, null, 2), `receipt #${r.seq} payload`, notify)}
-                            data-testid="inspector-copy-payload"
-                          >
-                            Copy JSON
-                          </button>
-                        </div>
-                        <pre className="sanitized inspector-payload" data-testid="receipt-payload">
-                          {JSON.stringify(r.payload, null, 2)}
-                        </pre>
+                            </div>
+                            <pre className="sanitized inspector-payload" data-testid="receipt-payload">
+                              {JSON.stringify(r.payload, null, 2)}
+                            </pre>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>

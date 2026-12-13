@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { followRoute } from '../router';
 import { PROFILES } from '../engine/seedData';
 import type { Turn } from '../engine/types';
+import type { DetailMode } from '../landing/preferences';
 import { ChevronIcon, Mark, MoonIcon, ShieldIcon, SunIcon } from './Icons';
 import { UtilityPopover } from './UtilityPopover';
 
@@ -49,6 +50,8 @@ interface Props {
   onProfile: (id: string) => void;
   theme: 'light' | 'dark';
   onTheme: () => void;
+  detailMode: DetailMode;
+  onDetailMode: (mode: DetailMode) => void;
   onGolden: () => void;
   goldenBusy: boolean;
   onScorecard: () => void;
@@ -149,6 +152,26 @@ export function TurnStrip(p: Props) {
             </select>
             <ChevronIcon className="select-chevron" />
           </div>
+        </div>
+        <div className="detail-toggle" role="group" aria-label="Detail level" data-testid="detail-mode-toggle">
+          <button
+            type="button"
+            className="detail-btn"
+            aria-pressed={p.detailMode === 'less'}
+            onClick={() => p.onDetailMode('less')}
+            data-testid="detail-mode-less"
+          >
+            Less details
+          </button>
+          <button
+            type="button"
+            className="detail-btn"
+            aria-pressed={p.detailMode === 'more'}
+            onClick={() => p.onDetailMode('more')}
+            data-testid="detail-mode-more"
+          >
+            More details
+          </button>
         </div>
         {(p.onOpenSearch || p.onOpenInbox) && (
           <div className="strip-utils" role="group" aria-label="Search and activity">
