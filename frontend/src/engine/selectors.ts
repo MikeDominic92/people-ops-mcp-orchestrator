@@ -1,4 +1,4 @@
-import type { RunStatus, Turn, WorkflowRun } from './types';
+import type { HumanDecision, Role, RunStatus, Turn, WorkflowRun } from './types';
 
 export function turnOf(status: RunStatus): Turn {
   switch (status) {
@@ -64,4 +64,60 @@ export function statusLine(runs: WorkflowRun[]): string {
   if (c.finance) parts.push(`${c.finance} waiting on Finance`);
   parts.push(`${c.blocked} blocked`);
   return `${parts.join(' · ')} (${withheldPhrase(runs)})`;
+}
+
+export type QueueSort = 'priority' | 'newest' | 'oldest' | 'title';
+
+export interface QueueFilter {
+  query?: string;
+  turn?: Turn | 'all';
+  role?: Role | 'all';
+  sort?: QueueSort;
+}
+
+export function filterAndSortRuns(runs: WorkflowRun[], filter: QueueFilter = {}): WorkflowRun[] {
+  const q = filter.query?.trim().toLowerCase() ?? '';
+  const filtered = runs.filter((r) => {
+    if (filter.turn && filter.turn !== 'all' && turnOf(r.status) !== filter.turn) return false;
+    if (filter.role && filter.role !== 'all' && r.actor_role !== filter.role) return false;
+    if (!q) return true;
+    const hay = `${r.id} ${r.title} ${r.actor_role} ${r.actor_role.replace(/_/g, ' ')} ${r.status} ${STATUS_LABEL[r.status]} ${r.sanitized}`.toLowerCase();
+    return hay.includes(q);
+  });
+  switch (filter.sort ?? 'priority') {
+    case 'newest':
+      return [...filtered].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+    case 'oldest':
+      return [...filtered].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+    case 'title':
+      return [...filtered].sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+    case 'priority':
+    default:
+      return queueOrder(filtered);
+  }
+}
+
+export function checklistProgress(run: WorkflowRun): { completed: number; total: number } {
+  const total = run.checklist.length;
+  if (!total || !run.checklist_checked) return { completed: 0, total };
+  let completed = 0;
+  for (const item of run.checklist) {
+    if (run.checklist_checked[item.id]) completed += 1;
+  }
+  return { completed, total };
+}
+
+export function decisionHistoryOf(run: WorkflowRun): HumanDecision[] {
+  if (run.decision_history && run.decision_history.length > 0) return run.decision_history;
+  return run.decision ? [run.decision] : [];
+}
+
+export type ReceiptFamily = 'workflow' | 'human_gate' | 'rbac' | 'mcp' | 'pii' | 'other';
+
+export function receiptFamilyOf(action: string): ReceiptFamily {
+  const prefix = action.split('.')[0];
+  if (prefix === 'workflow' || prefix === 'human_gate' || prefix === 'rbac' || prefix === 'mcp' || prefix === 'pii') {
+    return prefix;
+  }
+  return 'other';
 }

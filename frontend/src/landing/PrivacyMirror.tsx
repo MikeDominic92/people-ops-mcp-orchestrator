@@ -1,7 +1,10 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { LockIcon, NoteIcon, ShieldIcon } from '../components/Icons';
 import { RedactedText, SanitizedText, leakLabel } from '../components/Redaction';
 import type { CoreScan } from '../engine/pii-core';
+import { followRoute } from '../router';
+
+const HANDOFF_KEY = 'guardflow:v1:handoff';
 
 export const SAMPLES = [
   {
@@ -30,18 +33,70 @@ interface Props {
 
 export function PrivacyMirror({ text, onEdit, scan }: Props) {
   const highlights = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [copied, setCopied] = useState(false);
   const count = scan?.spans.length;
+
+  useEffect(() => {
+    setCopied(false);
+  }, [text]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  function handleClear() {
+    onEdit('');
+    input.current?.focus();
+  }
+
+  async function handleCopySanitized() {
+    const value = scan?.sanitized ?? '';
+    if (!value) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand('copy');
+        helper.remove();
+      }
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function handleOpenConsole(event: MouseEvent<HTMLAnchorElement>) {
+    try {
+      sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ text, target: 'workflows' }));
+    } catch {
+      // Proceed cleanly even when sessionStorage is restricted.
+    }
+    followRoute(event);
+  }
+
   return (
     <section id="mirror" className="privacy-desk" aria-labelledby="mirror-title" data-testid="privacy-mirror">
       <div className="mirror-toolbar">
         <h2 id="mirror-title"><span className="live-dot" />Live privacy mirror</h2>
         <div className="sample-choices" role="group" aria-label="Try a sample HR note">
-          <span>Try a sample</span>
-          {SAMPLES.map((sample) => (
-            <button key={sample.label} type="button" aria-pressed={text === sample.text} onClick={() => onEdit(sample.text)}>
-              {sample.label}
-            </button>
-          ))}
+          <span className="sample-label">Try a sample</span>
+          <div className="sample-tabs">
+            {SAMPLES.map((sample) => (
+              <button key={sample.label} type="button" aria-pressed={text === sample.text} onClick={() => onEdit(sample.text)}>
+                {sample.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <div className="mirror-panels">
@@ -59,7 +114,7 @@ export function PrivacyMirror({ text, onEdit, scan }: Props) {
             <div className="mirror-highlights" aria-hidden="true" ref={highlights}>
               <RedactedText text={text} spans={scan?.spans ?? []} testId="mirror-raw" label="Detected fields" />
             </div>
-            <textarea id="mirror-input" data-testid="mirror-input" value={text} maxLength={2000}
+            <textarea ref={input} id="mirror-input" data-testid="mirror-input" value={text} maxLength={2000}
               placeholder="Type a synthetic HR note here" autoComplete="off" autoCorrect="off" spellCheck={false}
               onChange={(event) => onEdit(event.currentTarget.value)}
               onScroll={(event) => {
@@ -80,15 +135,37 @@ export function PrivacyMirror({ text, onEdit, scan }: Props) {
         </div>
       </div>
       <div className="mirror-status">
-        <span><LockIcon />Runs on this device<span className="synthetic-hint"> · Synthetic examples</span></span>
-        <span role="status" data-testid="mirror-verdict" data-pending={scan === undefined}>
-          {scan && <>
-            <span className="masked-count">{count} {count === 1 ? 'field' : 'fields'} masked</span>
-            <strong className={scan.leaks ? 'leak-warning' : ''}>
-              <ShieldIcon />{leakLabel(scan.leaks)}
-            </strong>
-          </>}
-        </span>
+        <div className="mirror-meta">
+          <span className="mirror-local"><LockIcon />Runs on this device<span className="synthetic-hint"> · Synthetic examples</span></span>
+          <span className="mirror-verdict" role="status" data-testid="mirror-verdict" data-pending={scan === undefined}>
+            {scan && <>
+              <span className="masked-count">{count} {count === 1 ? 'field' : 'fields'} masked</span>
+              <strong className={scan.leaks ? 'leak-warning' : ''}>
+                <ShieldIcon />{leakLabel(scan.leaks)}
+              </strong>
+            </>}
+          </span>
+        </div>
+        <div className="mirror-actions" role="group" aria-label="Privacy mirror actions">
+          <button type="button" className="mirror-action" data-testid="mirror-clear" disabled={!text} onClick={handleClear}>
+            Clear
+          </button>
+          <button
+            type="button"
+            className={`mirror-action${copied ? ' is-copied' : ''}`}
+            data-testid="mirror-copy"
+            disabled={!scan?.sanitized}
+            onClick={() => void handleCopySanitized()}
+          >
+            {copied ? 'Copied' : 'Copy sanitized'}
+          </button>
+          <a href="/console" className="mirror-action mirror-action-primary" data-testid="mirror-open-console" onClick={handleOpenConsole}>
+            Open in Console
+          </a>
+          <span className="sr-only" role="status" aria-live="polite">
+            {copied ? 'Sanitized note copied to clipboard.' : ''}
+          </span>
+        </div>
       </div>
     </section>
   );

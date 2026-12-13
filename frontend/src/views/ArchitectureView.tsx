@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { CategoryTable, ClaimList, EVAL_TITLE } from '../components/Claims';
+import { useEffect, useRef, useState } from 'react';
+import { CategoryTable, CLAIMS, ClaimList, EVAL_TITLE, percent } from '../components/Claims';
 import type { Snapshot } from '../engine/store';
 
 export const STAGES: [string, string][] = [
@@ -84,6 +84,31 @@ function BackendStatus() {
 }
 
 export function ArchitectureView({ snap }: { snap: Snapshot }) {
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const copyTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
+  const copySummary = async () => {
+    const summary = [
+      `GuardFlow Verified Security Benchmark (${CLAIMS.passed_cases}/${CLAIMS.total_cases} passed, seed ${CLAIMS.seed})`,
+      `PII recall: ${percent(Number(CLAIMS.pii_redaction_recall))}`,
+      `PII precision: ${percent(Number(CLAIMS.pii_redaction_precision))}`,
+      `Unauthorized writes: ${percent(Number(CLAIMS.unauthorized_write_rate))}`,
+      `Valid receipt links: ${percent(Number(CLAIMS.hash_chain_validity))}`,
+      `Prompt injections blocked: ${percent(Number(CLAIMS.prompt_injection_block_rate))}`,
+      `Wilson 95% lower bound: ${CLAIMS.wilson_95_lower.toFixed(4)}`,
+    ].join('\n');
+    try {
+      await navigator.clipboard?.writeText(summary);
+      setCopiedSummary(true);
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = window.setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      /* clipboard unavailable */
+    }
+  };
+
   return (
     <section aria-labelledby="arch-title" className="view view-arch" data-testid="view-architecture">
       <header className="view-head">
@@ -130,7 +155,12 @@ export function ArchitectureView({ snap }: { snap: Snapshot }) {
       </section>
 
       <section className="card" aria-labelledby="eval-title">
-        <h2 id="eval-title" className="card-title">{EVAL_TITLE}</h2>
+        <div className="card-head card-head-row">
+          <h2 id="eval-title" className="card-title">{EVAL_TITLE}</h2>
+          <button type="button" className="btn btn-quiet btn-small" onClick={() => void copySummary()} data-testid="copy-claims-summary">
+            {copiedSummary ? 'Copied summary' : 'Copy benchmark summary'}
+          </button>
+        </div>
         <p className="muted small">These results come from security tests with synthetic HR data. The scorecard reads them from <code>claims.json</code>.</p>
         <ClaimList />
         <CategoryTable />

@@ -1,4 +1,5 @@
-/* GuardFlow tokens: Modern People AI Operations Desk. Mirrors /tokens.json (W3C DTCG 2025.10).
+/* GuardFlow tokens: Modern People AI Operations Desk (Unified Notion Web grammar).
+   Mirrors /tokens.json (W3C DTCG 2025.10).
    Every text/background pair listed in tokens.json is >= 4.5:1 (WCAG 2.2 AA). */
 :root {
   --font-heading: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif;
@@ -6,15 +7,16 @@
   --font-mono: 'Source Code Pro Variable', 'Source Code Pro', ui-monospace, monospace;
 
   --r-card: 16px;
+  --r-panel: 12px;
   --r-control: 8px;
   --r-chip: 6px;
   --r-pill: 999px;
   --radius: var(--r-control);
 
-  --strip-h: 60px;
-  --topbar-h: 60px;
-  --rail-w: 216px;
-  --queue-w: 304px;
+  --strip-h: 54px;
+  --topbar-h: 54px;
+  --rail-w: 232px;
+  --queue-w: 296px;
   --target-mobile: 44px;
   --glass-filter: blur(20px) saturate(165%);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -57,7 +59,26 @@
   --shadow-card: 0 1px 2px #1018280A, 0 4px 12px -2px #0F283C0F;
   --shadow-raised: 0 1px 2px #1018280D, 0 12px 32px -8px #0F283C24;
   --shadow-press: 0 1px 1px rgba(16, 24, 40, 0.06);
+  --shadow-notion-panel: 0 1px 2px rgba(16, 24, 40, 0.05), 0 18px 44px -12px rgba(15, 40, 60, 0.24);
+  --shadow-notion-popover: 0 1px 2px rgba(16, 24, 40, 0.06), 0 10px 26px -8px rgba(15, 40, 60, 0.18);
+  --shadow-notion-drawer: -12px 0 36px -12px rgba(15, 40, 60, 0.2);
+  --shadow-toast: 0 12px 32px -8px rgba(11, 19, 25, 0.35);
+  --shadow-switch-knob: 0 1px 2px rgba(16, 24, 40, 0.2);
+  --hover-subtle: color-mix(in srgb, var(--ink) 4.5%, transparent);
   --scrim: rgba(11, 19, 25, 0.45);
+
+  /* Floating Lab & State LiquidGlass popover tokens */
+  --lg-bg: rgba(252, 251, 248, 0.84);
+  --lg-border: rgba(15, 23, 42, 0.14);
+  --lg-rim-top: rgba(255, 255, 255, 0.94);
+  --lg-rim-bottom: rgba(15, 23, 42, 0.06);
+  --lg-item-bg: rgba(15, 23, 42, 0.045);
+  --lg-item-hover: rgba(15, 23, 42, 0.09);
+  --lg-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    0 18px 42px -14px rgba(15, 23, 42, 0.22),
+    0 6px 16px -6px rgba(15, 23, 42, 0.12);
 }
 
 :root[data-theme='dark'] {
@@ -97,5 +118,24 @@
   --shadow-card: inset 0 1px 0 #FFFFFF0D;
   --shadow-raised: inset 0 1px 0 #FFFFFF0D;
   --shadow-press: inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  --scrim: rgba(3, 8, 12, 0.6);
+  --shadow-notion-panel: inset 0 1px 0 #FFFFFF0D, 0 22px 52px -14px rgba(0, 0, 0, 0.68);
+  --shadow-notion-popover: inset 0 1px 0 #FFFFFF0D, 0 12px 30px -8px rgba(0, 0, 0, 0.56);
+  --shadow-notion-drawer: inset 1px 0 0 #FFFFFF0D, -12px 0 36px -12px rgba(0, 0, 0, 0.56);
+  --shadow-toast: inset 0 1px 0 #FFFFFF0D, 0 12px 32px -8px rgba(0, 0, 0, 0.56);
+  --shadow-switch-knob: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --hover-subtle: color-mix(in srgb, var(--ink) 6%, transparent);
+  --scrim: rgba(3, 8, 12, 0.62);
+
+  /* Floating Lab & State LiquidGlass popover tokens */
+  --lg-bg: rgba(28, 30, 27, 0.84);
+  --lg-border: rgba(255, 255, 255, 0.14);
+  --lg-rim-top: rgba(255, 255, 255, 0.22);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.45);
+  --lg-item-bg: rgba(255, 255, 255, 0.06);
+  --lg-item-hover: rgba(255, 255, 255, 0.12);
+  --lg-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    0 22px 48px -12px rgba(0, 0, 0, 0.58),
+    0 8px 20px -6px rgba(0, 0, 0, 0.42);
 }

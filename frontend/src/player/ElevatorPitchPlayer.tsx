@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {
   PITCH_CAPTIONS_VTT, PITCH_CHAPTERS, PITCH_POSTER_DARK, PITCH_POSTER_LIGHT,
   PITCH_TRANSCRIPT, PITCH_VIDEO_MP4, PITCH_VIDEO_WEBM,
@@ -43,6 +43,7 @@ function Icon({ name }: { name: keyof typeof icons }) {
 export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', className = '' }: ElevatorPitchPlayerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -73,10 +74,71 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
     else video.current?.pause();
   }
 
+  function toggleMute() {
+    if (!video.current) return;
+    const next = !video.current.muted;
+    video.current.muted = next;
+    setMuted(next);
+  }
+
+  function mediaDuration() {
+    const raw = video.current?.duration;
+    return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : DURATION;
+  }
+
   function seek(seconds: number) {
     if (!video.current) return;
-    video.current.currentTime = seconds;
-    setTime(seconds);
+    const clamped = Math.max(0, Math.min(mediaDuration(), seconds));
+    video.current.currentTime = clamped;
+    setTime(clamped);
+  }
+
+  function seekBy(delta: number) {
+    const base = video.current ? video.current.currentTime : time;
+    seek(base + delta);
+  }
+
+  function handlePlayerKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target) {
+      if (target.isContentEditable || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+      if (target.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range') return;
+    }
+
+    if (event.key === ' ') {
+      if (target && (target.tagName === 'BUTTON' || target.tagName === 'SUMMARY' || target.tagName === 'A')) return;
+      event.preventDefault();
+      togglePlayback();
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    if (key === 'k') {
+      event.preventDefault();
+      togglePlayback();
+    } else if (key === 'm') {
+      event.preventDefault();
+      toggleMute();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      seekBy(-5);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      seekBy(5);
+    }
+  }
+
+  function handleDialogClick(event: MouseEvent<HTMLDialogElement>) {
+    const el = dialog.current;
+    if (!el || event.target !== el) return;
+    const rect = el.getBoundingClientRect();
+    const inside =
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom;
+    if (!inside) el.close();
   }
 
   useEffect(() => {
@@ -94,9 +156,15 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
   }, [captions]);
 
   const player = (
-    <div className="gf-pitch-player" role="group" aria-label="GuardFlow pitch">
+    <div
+      className="gf-pitch-player"
+      role="group"
+      aria-label="GuardFlow pitch"
+      onKeyDown={modal ? undefined : handlePlayerKeyDown}
+    >
       <video
         ref={video}
+        tabIndex={0}
         aria-label="GuardFlow in 30 seconds"
         playsInline
         preload={modal ? 'none' : 'metadata'}
@@ -131,7 +199,7 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
             style={{ backgroundSize: `${time / DURATION * 100}% 4px, 100% 4px` }} />
           <span className="gf-pitch-time">{timestamp(time)} / {timestamp(DURATION)}</span>
           <button type="button" aria-label={muteLabel} title={muteLabel}
-            onClick={() => { if (video.current) video.current.muted = !video.current.muted; }}>
+            onClick={toggleMute}>
             <Icon name={muted ? 'muted' : 'sound'} />
           </button>
           <button type="button" aria-label="Captions" title={captions ? 'Hide captions' : 'Show captions'}
@@ -161,14 +229,24 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
     <div className={`gf-pitch ${className}`} data-theme={theme}>
       {modal ? (
         <>
-          <button className="gf-pitch-watch" type="button" aria-haspopup="dialog" aria-controls={id}
+          <button ref={trigger} className="gf-pitch-watch" type="button" aria-haspopup="dialog" aria-controls={id}
             onClick={() => {
               dialog.current?.showModal();
               void play();
             }}>
             <Icon name="play" /> Watch 30s pitch
           </button>
-          <dialog ref={dialog} id={id} aria-labelledby={`${id}-title`} onClose={() => video.current?.pause()}>
+          <dialog
+            ref={dialog}
+            id={id}
+            aria-labelledby={`${id}-title`}
+            onClick={handleDialogClick}
+            onKeyDown={handlePlayerKeyDown}
+            onClose={() => {
+              video.current?.pause();
+              trigger.current?.focus();
+            }}
+          >
             <div className="gf-pitch-heading">
               <h2 id={`${id}-title`}>GuardFlow in 30 seconds</h2>
               <button type="button" aria-label="Close" onClick={() => dialog.current?.close()}>

@@ -5,7 +5,7 @@ import { HERO_PLATE_DARK, HERO_PLATE_LIGHT, PITCH_CHAPTERS, STAGE_FALLBACK_DARK,
 import type { ScanSpan } from '../engine/types';
 import { ElevatorPitchPlayer } from '../player/ElevatorPitchPlayer';
 import { followRoute } from '../router';
-import { PROFILES, readPrefs, writePrefs, type Prefs } from './preferences';
+import { LS_KEY, PROFILES, readPrefs, writePrefs, type Prefs } from './preferences';
 import { PrivacyMirror, SAMPLES } from './PrivacyMirror';
 import { ProofLedger } from './ProofLedger';
 import { useMirror } from './useMirror';
@@ -53,8 +53,11 @@ function Navigation({ theme, onToggle }: { theme: Prefs['theme']; onToggle: () =
 function Hero({ theme }: { theme: Prefs['theme'] }) {
   return (
     <div className="overview-hero">
-      <h1><span className="hero-hook">Let HR teams use <em>AI safely.</em></span></h1>
-      <p>Strip SSNs, salaries, card numbers, IBANs, and ADA notes on your device before AI ever sees a word.</p>
+      <div className="hero-head">
+        <span className="hero-kicker">People Ops Privacy Desk</span>
+        <h1><span className="hero-hook">Let HR teams use <em>AI safely.</em></span></h1>
+      </div>
+      <p className="hero-sub">Strip SSNs, salaries, card numbers, IBANs, and ADA notes on your device before AI ever sees a word.</p>
       <div className="hero-actions">
         <a href="/console" className="open-demo" onClick={followRoute} data-testid="open-demo">
           Open Live Browser Demo (Zero Login) <Arrow />
@@ -180,6 +183,18 @@ export default function LandingPage() {
     // A deep link can arrive before this route's lazy chunk has mounted.
     const hash = window.location.hash.slice(1);
     if (hash) document.getElementById(hash)?.scrollIntoView();
+  }, []);
+
+  useEffect(() => {
+    function syncThemeFromStorage(event: StorageEvent) {
+      if (event.key !== LS_KEY && event.key !== null) return;
+      const next = readPrefs().theme;
+      document.documentElement.dataset.theme = next;
+      document.documentElement.style.colorScheme = next;
+      setTheme(next);
+    }
+    window.addEventListener('storage', syncThemeFromStorage);
+    return () => window.removeEventListener('storage', syncThemeFromStorage);
   }, []);
 
   function toggleTheme() {

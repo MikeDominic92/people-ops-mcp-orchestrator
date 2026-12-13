@@ -12,6 +12,16 @@ const VIEWPORT_PAD = 12;
 const FOCUSABLE = '[data-lg-autofocus],:is(button,input,select,textarea):not(:disabled),[href],[tabindex]:not([tabindex="-1"])';
 const HUB_URL = 'https://mikedominic-portfolio-26.netlify.app';
 
+function getFocusableNodes(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+    (node) =>
+      !node.hidden &&
+      node.tabIndex >= 0 &&
+      !node.classList.contains('sr-only') &&
+      node.getAttribute('aria-hidden') !== 'true',
+  );
+}
+
 function prefersReducedMotion(): boolean {
   if (typeof document === 'undefined') return true;
   return (
@@ -45,10 +55,11 @@ export function download(filename: string, data: unknown) {
 interface Props {
   onScorecard: () => void;
   onWalkthrough: () => void;
+  onShortcuts?: () => void;
   notify: (msg: string) => void;
 }
 
-export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
+export function UtilityPopover({ onScorecard, onWalkthrough, onShortcuts, notify }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const panelId = useId();
@@ -184,6 +195,27 @@ export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
         if (e.key === 'Escape') {
           e.preventDefault();
           closePopover({ restoreFocus: true });
+          return;
+        }
+        if (e.key === 'Tab') {
+          const nodes = getFocusableNodes(el);
+          if (!nodes.length) {
+            e.preventDefault();
+            el.focus({ preventScroll: true });
+            return;
+          }
+          const first = nodes[0];
+          const last = nodes[nodes.length - 1];
+          const active = document.activeElement as HTMLElement | null;
+          if (e.shiftKey) {
+            if (!active || active === first || !el.contains(active)) {
+              e.preventDefault();
+              last.focus({ preventScroll: true });
+            }
+          } else if (!active || active === last || !el.contains(active)) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+          }
         }
       },
       captureOpts,
@@ -207,7 +239,7 @@ export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
         .catch(() => undefined);
     }
 
-    const focusTarget = el.querySelector<HTMLElement>(FOCUSABLE) ?? el;
+    const focusTarget = getFocusableNodes(el)[0] ?? el;
     focusTarget.focus({ preventScroll: true });
   }, [stopAnim, detachListeners, place, closePopover]);
 
@@ -320,6 +352,12 @@ export function UtilityPopover({ onScorecard, onWalkthrough, notify }: Props) {
             <button type="button" className="pop-item" onClick={() => { close(); onWalkthrough(); }} data-testid="open-walkthrough">
               Guided Walkthrough
             </button>
+            {onShortcuts && (
+              <button type="button" className="pop-item pop-item-split" onClick={() => { close(); onShortcuts(); }} data-testid="open-shortcuts">
+                <span>Keyboard shortcuts</span>
+                <kbd className="kbd" aria-hidden="true">?</kbd>
+              </button>
+            )}
             <button type="button" className="pop-item" onClick={() => navigate('/#pitch')} data-testid="open-overview">
               Overview &amp; 30s pitch
             </button>

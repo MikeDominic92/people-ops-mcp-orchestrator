@@ -69,6 +69,7 @@ export interface ScanResult {
 }
 
 export type Role = 'people_ops' | 'hiring_manager' | 'employee_self_service' | 'hrbp_approver' | 'audit_observer';
+export type RoleId = Role;
 export type ToolName =
   | 'read_hris_profile'
   | 'draft_onboarding_checklist'
@@ -131,6 +132,15 @@ export interface HumanDecision {
   receipt_hash: string;
 }
 
+export interface ClarificationEntry {
+  id: string;
+  actor: string;
+  message: string;
+  timestamp: string;
+  receipt_seq: number;
+  receipt_hash?: string;
+}
+
 export interface WorkflowRun {
   id: string;
   profile_id: string;
@@ -152,6 +162,9 @@ export interface WorkflowRun {
   receipt_seq: number;
   receipt_hash: string;
   decision: HumanDecision | null;
+  decision_history?: HumanDecision[];
+  clarifications?: ClarificationEntry[];
+  checklist_checked?: Record<string, boolean>;
   llm_cost_usd: number;
 }
 

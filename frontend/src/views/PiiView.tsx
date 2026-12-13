@@ -6,10 +6,17 @@ import { LabIcon, NoteIcon, ShieldIcon, TokenIcon } from '../components/Icons';
 import { leakLabel, SanitizedText, WithheldBar } from '../components/Redaction';
 import claims from '../data/claims.json';
 import { scanKey, useLiveScan, type LiveScan } from '../hooks';
-import { CUSTOM_LIMITS, DEFAULT_POLICY, DETECTOR_LABEL, DETECTOR_ORDER, validatePattern } from '../engine/pii-core';
+import { CUSTOM_LIMITS, DEFAULT_POLICY, DETECTOR_LABEL, DETECTOR_ORDER } from '../engine/pii-core';
 import { SCAN_TIMEOUT_MS } from '../engine/piiClient';
-import { engine, type Snapshot } from '../engine/store';
+import { engine, validateCustomPattern, type Snapshot } from '../engine/store';
 import type { CustomRule, DetectorKey, Policy, Profile } from '../engine/types';
+
+interface Props {
+  snap: Snapshot;
+  profile: Profile;
+  notify: (m: string) => void;
+  onSendToDesk?: (text: string) => void;
+}
 
 const CHECKSUM_SAMPLE =
   'SSN 123-45-6789 and the synthetic 900-12-3456 are valid. Lookalikes 000-12-3456, 666-45-6789, 123-00-6789, and 123-45-0000 are not SSNs. ' +
@@ -44,13 +51,25 @@ const FAULTS = [
   },
 ];
 
-function validateLabPattern(pattern: string): string | null {
-  const problem = validatePattern(pattern);
-  if (problem) return problem;
-  // The engine accepts repeated groups like (a+)+$. Catch nested repetition of a single atom before the lab tests it.
-  return /^\^?\((?:\?:)?(?:\w|\\[dDsSwW]|\.)[+*]\)[+*]\$?$/.test(pattern)
-    ? 'Nested quantifiers can cause excessive backtracking (ReDoS). Use a single quantifier.'
-    : null;
+async function copyText(value: string, label: string, notify: (m: string) => void) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    notify(`Copied ${label} to clipboard.`);
+  } catch {
+    notify(`Could not copy ${label} in this browser context.`);
+  }
 }
 
 type Fault = (typeof FAULTS)[number];
@@ -92,7 +111,7 @@ function useLabEditor(preset: string, policy: Policy, rules: CustomRule[]) {
 
 const NO_DETECTORS: Policy = Object.fromEntries(DETECTOR_ORDER.map((k) => [k, false])) as Policy;
 
-export function PiiView({ snap, profile, notify }: { snap: Snapshot; profile: Profile; notify: (m: string) => void }) {
+export function PiiView({ snap, profile, notify, onSendToDesk }: Props) {
   const policy = snap.prefs.policy;
   const { text, load, runFault, fault, scan, error, pending } = useLabEditor(profile.sample_pii_input, policy, snap.rules);
   const total = scan?.result.spans.length ?? 0;
@@ -100,6 +119,7 @@ export function PiiView({ snap, profile, notify }: { snap: Snapshot; profile: Pr
   const route = scan?.result.route;
   const limited = (!fault && DETECTOR_ORDER.some((key) => !policy[key])) || !!scan?.result.rule_errors.length;
   const tone = error || blocked || scan?.result.leaks ? 'blocked' : !scan || limited ? 'quiet' : 'verified';
+  const emptyNote = text.trim() === '';
 
   return (
     <section aria-labelledby="pii-title" className="view view-pii" data-testid="view-pii">
@@ -168,6 +188,20 @@ export function PiiView({ snap, profile, notify }: { snap: Snapshot; profile: Pr
               ? `${total} ${total === 1 ? 'value' : 'values'} withheld · ${leakLabel(scan.result.leaks)} · worker ${scan.result.duration_ms.toFixed(2)} ms`
               : error ? 'Scan failed' : 'Scanning locally'}
           </p>
+          <div className="row-actions lab-input-actions">
+            <button
+              type="button"
+              className="btn btn-quiet btn-small"
+              disabled={emptyNote}
+              onClick={() => {
+                if (onSendToDesk) onSendToDesk(text);
+                else notify('Sent HR note to Workflow Desk composer.');
+              }}
+              data-testid="pii-send-to-desk"
+            >
+              Send to Workflow Desk
+            </button>
+          </div>
           <div role="alert" className="alert-slot" data-testid="pii-alert">
             {error}
             {scan?.result.rule_errors.map((r) => (
@@ -185,11 +219,28 @@ export function PiiView({ snap, profile, notify }: { snap: Snapshot; profile: Pr
           </div>
           {scan ? (
             <>
+              {emptyNote && (
+                <p className="pii-empty" data-testid="pii-empty">
+                  No note entered yet. Paste synthetic HR text on the left, load Checksum samples, or choose a Live Fault Demo above.
+                </p>
+              )}
               <h3 className="section-label">Sensitive values in the original note</h3>
               <HighlightViewer text={scan.text} spans={scan.result.spans} label="Detected spans in the scanned note" testId="pii-viewer" />
               <h3 className="section-label">{blocked || route ? 'Local copy · No AI routing' : 'Prompt after token replacement'}</h3>
               <SanitizedText text={scan.result.sanitized} withheld={scan.result.withheld} testId="pii-sanitized" />
-              <p className="pill pill-hash mono hash-wrap">sha256 {scan.result.sanitized_sha256}</p>
+              <div className="pii-hash-row">
+                <p className="pill pill-hash mono hash-wrap">sha256 {scan.result.sanitized_sha256}</p>
+                {!emptyNote && (
+                  <button
+                    type="button"
+                    className="btn btn-quiet btn-small"
+                    onClick={() => void copyText(scan.result.sanitized, 'sanitized output', notify)}
+                    data-testid="pii-copy-sanitized"
+                  >
+                    Copy sanitized
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <p className="muted">{error ? 'No results available.' : 'Checking the current note.'}</p>
@@ -225,7 +276,7 @@ export function PiiView({ snap, profile, notify }: { snap: Snapshot; profile: Pr
       )}
 
       <div className="lab-grid">
-        <PolicyToggles policy={policy} />
+        <PolicyToggles policy={policy} notify={notify} />
         <CustomRules rules={snap.rules} text={text} notify={notify} />
       </div>
     </section>
@@ -246,7 +297,7 @@ function ExecutiveSummary({ scan, fault, limited, error }: {
   const lookalikes = fault?.lookalikes;
   const visible = lookalikes?.filter((value) => result?.sanitized.includes(value)).length;
   const customToken = result?.spans.find((span) => span.kind === 'custom')?.token;
-  const rejection = fault?.customRules ? validateLabPattern(REDOS_PATTERN) : null;
+  const rejection = fault?.customRules ? validateCustomPattern(REDOS_PATTERN) : null;
   return (
     <section className="card lab-card" aria-labelledby="summary-title" data-testid="pii-executive-summary">
       <div className="card-head-row">
@@ -307,11 +358,26 @@ function ExecutiveSummary({ scan, fault, limited, error }: {
   );
 }
 
-function PolicyToggles({ policy }: { policy: Policy }) {
+function PolicyToggles({ policy, notify }: { policy: Policy; notify: (m: string) => void }) {
+  const anyOff = DETECTOR_ORDER.some((k) => !policy[k]);
   return (
     <fieldset className="card fieldset" data-testid="policy-toggles">
       <legend className="card-title">Detectors in this lab</legend>
-      <p className="muted small">These switches apply to edited notes. Fault demos and workflows use all built-in detectors.</p>
+      <div className="policy-head">
+        <p className="muted small">These switches apply to edited notes. Fault demos and workflows use all built-in detectors.</p>
+        <button
+          type="button"
+          className="btn btn-quiet btn-small"
+          disabled={!anyOff}
+          onClick={() => {
+            engine.resetPolicy();
+            notify('Restored all 9 built-in PII detectors.');
+          }}
+          data-testid="policy-reset"
+        >
+          Reset detectors
+        </button>
+      </div>
       <div className="check-grid">
         {DETECTOR_ORDER.map((k: DetectorKey) => (
           <label key={k} className="check switch">
@@ -334,7 +400,13 @@ function CustomRules({ rules, text, notify }: { rules: CustomRule[]; text: strin
   const [name, setName] = useState('');
   const [pattern, setPattern] = useState('');
   const [touched, setTouched] = useState(false);
-  const problem = touched ? validateLabPattern(pattern) : null;
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editPattern, setEditPattern] = useState('');
+  const [editBusy, setEditBusy] = useState(false);
+
+  const problem = touched ? validateCustomPattern(pattern) : null;
+  const editProblem = editingId ? validateCustomPattern(editPattern) : null;
   const candidate = useMemo<CustomRule[]>(() => (touched && !problem ? [{ id: 'candidate', name: name || 'CANDIDATE', pattern, enabled: true }] : []), [touched, problem, name, pattern]);
   const tester = useLiveScan(candidate.length ? text : '', NO_DETECTORS, candidate);
 
@@ -350,27 +422,137 @@ function CustomRules({ rules, text, notify }: { rules: CustomRule[]; text: strin
     }
   };
 
+  const startEdit = (r: CustomRule) => {
+    setEditingId(r.id);
+    setEditName(r.name);
+    setEditPattern(r.pattern);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditName('');
+    setEditPattern('');
+  };
+
+  const saveEdit = async (id: string) => {
+    if (editProblem) return;
+    setEditBusy(true);
+    try {
+      const updated = await engine.updateCustomRule(id, editName, editPattern);
+      notify(`Custom rule ${updated.name} updated and logged to the receipt chain.`);
+      cancelEdit();
+    } catch (e) {
+      notify((e as Error).message);
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
   return (
     <section aria-labelledby="rules-title" className="card" data-testid="custom-rules">
       <h2 id="rules-title" className="card-title">Custom regex rules</h2>
       <p className="muted small">
         Rules run inside the worker with an empty-match guard and a {CUSTOM_LIMITS.maxMatches}-match cap. A rule that hangs is stopped after {SCAN_TIMEOUT_MS / 1000} seconds and the worker restarts.
       </p>
-      <ul className="rule-list">
-        {rules.map((r) => (
-          <li key={r.id} className="rule" data-testid="rule-item" data-rule={r.name}>
-            <label className="check">
-              <input type="checkbox" checked={r.enabled} onChange={(e) => void engine.updateRule(r.id, { enabled: e.target.checked })} />
-              <span>
-                {r.name} <code className="token">{r.pattern}</code>
-              </span>
-            </label>
-            <button type="button" className="btn btn-quiet btn-small" onClick={() => void engine.updateRule(r.id, {}, true)} aria-label={`Remove rule ${r.name}`}>
-              Remove
-            </button>
-          </li>
-        ))}
-      </ul>
+      {rules.length === 0 ? (
+        <p className="muted small rule-empty" data-testid="rule-empty">
+          No custom regex rules configured. Add a rule below to mask internal IDs or project codes.
+        </p>
+      ) : (
+        <ul className="rule-list">
+          {rules.map((r) => {
+            const isEditing = editingId === r.id;
+            return (
+              <li key={r.id} className={isEditing ? 'rule rule-editing' : 'rule'} data-testid="rule-item" data-rule={r.name}>
+                {isEditing ? (
+                  <div className="rule-edit-box">
+                    <div className="rule-form">
+                      <div>
+                        <label htmlFor={`edit-name-${r.id}`} className="field-label">Rule name</label>
+                        <input
+                          id={`edit-name-${r.id}`}
+                          className="input"
+                          value={editName}
+                          onChange={(e) => setEditName(e.currentTarget.value)}
+                          spellCheck={false}
+                          autoComplete="off"
+                          data-testid="rule-edit-name"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor={`edit-pattern-${r.id}`} className="field-label">Pattern</label>
+                        <input
+                          id={`edit-pattern-${r.id}`}
+                          className="input mono-input"
+                          value={editPattern}
+                          onChange={(e) => setEditPattern(e.currentTarget.value)}
+                          spellCheck={false}
+                          autoComplete="off"
+                          aria-invalid={editProblem ? true : undefined}
+                          data-testid="rule-edit-pattern"
+                        />
+                      </div>
+                    </div>
+                    {editProblem && (
+                      <p role="alert" className="alert-slot" data-testid="rule-edit-error">{editProblem}</p>
+                    )}
+                    <div className="row-actions">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-small"
+                        disabled={editBusy || !!editProblem}
+                        onClick={() => void saveEdit(r.id)}
+                        data-testid="rule-edit-save"
+                      >
+                        Save rule
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-small"
+                        onClick={cancelEdit}
+                        data-testid="rule-edit-cancel"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <label className="check">
+                      <input type="checkbox" checked={r.enabled} onChange={(e) => void engine.updateRule(r.id, { enabled: e.target.checked })} />
+                      <span>
+                        {r.name} <code className="token">{r.pattern}</code>
+                      </span>
+                    </label>
+                    <div className="rule-actions">
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-small"
+                        onClick={() => startEdit(r)}
+                        aria-label={`Edit rule ${r.name}`}
+                        data-testid={`rule-edit-${r.name}`}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-quiet btn-small"
+                        onClick={() => {
+                          if (editingId === r.id) cancelEdit();
+                          void engine.updateRule(r.id, {}, true);
+                        }}
+                        aria-label={`Remove rule ${r.name}`}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <div className="rule-form">
         <div>
           <label htmlFor="rule-name" className="field-label">Rule name</label>

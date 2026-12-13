@@ -17,17 +17,124 @@ export interface RailBadge {
   desc: string;
 }
 
+function SearchIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.6-3.6" />
+    </svg>
+  );
+}
+
+function InboxIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M4 13l2.2-7.5A1.5 1.5 0 0 1 7.6 4.5h8.8a1.5 1.5 0 0 1 1.4 1L20 13" />
+      <path d="M4 13h4.6a2 2 0 0 1 1.8 1.1l.4.8a1.3 1.3 0 0 0 2.4 0l.4-.8a2 2 0 0 1 1.8-1.1H20v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z" />
+    </svg>
+  );
+}
+
+function CollapseIcon({ collapsed }: { collapsed: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {collapsed ? (
+        <>
+          <path d="M7 6l5 6-5 6" />
+          <path d="M13 6l5 6-5 6" />
+        </>
+      ) : (
+        <>
+          <path d="M11 6l-5 6 5 6" />
+          <path d="M17 6l-5 6 5 6" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 interface Props {
   view: ViewKey;
   onView: (v: ViewKey) => void;
   badges: Partial<Record<ViewKey, RailBadge>>;
   engineNote: string;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onOpenSearch?: () => void;
+  onOpenInbox?: () => void;
+  unreadCount?: number;
 }
 
-export function IconRail({ view, onView, badges, engineNote }: Props) {
+export function IconRail({
+  view,
+  onView,
+  badges,
+  engineNote,
+  collapsed = false,
+  onToggleCollapse,
+  onOpenSearch,
+  onOpenInbox,
+  unreadCount = 0,
+}: Props) {
   return (
-    <nav className="rail" aria-label="Workspace views" data-testid="icon-rail">
-      <p className="rail-eyebrow" aria-hidden="true">Workspace</p>
+    <nav className="rail" aria-label="Workspace views" data-testid="icon-rail" data-collapsed={collapsed ? 'true' : 'false'}>
+      <div className="rail-top">
+        <div className="rail-head">
+          <p className="rail-eyebrow" aria-hidden="true">Workspace</p>
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="rail-collapse"
+              onClick={onToggleCollapse}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Open sidebar' : 'Close sidebar'}
+              title={collapsed ? 'Open sidebar (Cmd/Ctrl+\\)' : 'Close sidebar (Cmd/Ctrl+\\)'}
+              data-testid="rail-collapse"
+            >
+              <CollapseIcon collapsed={collapsed} />
+            </button>
+          )}
+        </div>
+        {(onOpenSearch || onOpenInbox) && (
+          <div className="rail-utils" role="group" aria-label="Quick utilities">
+            {onOpenSearch && (
+              <button
+                type="button"
+                className="rail-util-btn"
+                onClick={onOpenSearch}
+                title="Quick search (Cmd/Ctrl+K)"
+                data-testid="rail-search"
+              >
+                <SearchIcon />
+                <span className="rail-label" aria-hidden="true">Search</span>
+                <span className="sr-only">Quick search (Cmd/Ctrl+K)</span>
+                <kbd className="rail-kbd" aria-hidden="true">⌘K</kbd>
+              </button>
+            )}
+            {onOpenInbox && (
+              <button
+                type="button"
+                className="rail-util-btn"
+                onClick={onOpenInbox}
+                title="Activity inbox (I)"
+                data-testid="rail-inbox"
+              >
+                <InboxIcon />
+                <span className="rail-label" aria-hidden="true">Inbox</span>
+                <span className="sr-only">
+                  {unreadCount > 0 ? `Activity inbox (${unreadCount} unread)` : 'Activity inbox'}
+                </span>
+                {unreadCount > 0 && (
+                  <span className="rail-badge rail-badge-you num" aria-hidden="true" data-testid="rail-inbox-badge">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       <ul>
         {VIEWS.map(({ key, label, nav, short, Icon }) => {
           const b = badges[key];
@@ -60,6 +167,7 @@ export function IconRail({ view, onView, badges, engineNote }: Props) {
           );
         })}
       </ul>
+
       <div className="rail-foot">
         <span className="rail-foot-dot" aria-hidden="true" />
         <span>{engineNote}</span>

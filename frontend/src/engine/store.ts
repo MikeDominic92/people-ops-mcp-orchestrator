@@ -1,20 +1,32 @@
 // GuardFlow browser engine state: two-tier persistence (localStorage prefs + IndexedDB ledger),
 // cross-tab sync over BroadcastChannel, and every mutating action appended to the receipt chain.
-import { DATA_STORES, STORES, dropLedger, openLedger, type DB, type RwTx, type StoreName } from './db';
+import { DATA_STORES, STORES, dropLedger, openLedger, type DB, type KeyRow, type RwTx, type StoreName } from './db';
 import { SEED, b64url, deriveWorkspaceKey, isDeterministicSeedMode, jcs, randomHex, sha256Hex, utf8 } from './crypto';
 import { buildReceipt, verifyChain } from './ledger';
 import { DEFAULT_POLICY, validatePattern } from './pii-core';
 import { piiClient } from './piiClient';
 import { cellKey, evaluateCall, RATE_LIMIT, sodViolations, toolResult, type Overrides } from './rbac';
 import { DEFAULT_RULES, SEED_TEXT, checklistFor, seedRuns, seedTs, type SeedKind } from './seedData';
-import { LS_KEY, defaultPrefs, readPrefs, writePrefs, type Prefs } from '../landing/preferences';
+import {
+  HANDOFF_KEY, LS_KEY, consumeHandoff, defaultPrefs, readPrefs, subscribePrefsStorage, writeHandoff, writePrefs,
+  type HandoffPayload, type HandoffTarget, type Prefs,
+} from '../landing/preferences';
 import type {
-  CellOverride, CustomRule, HumanDecision, Invocation, OtelSpan, Policy, Receipt, Role, RunStatus,
-  ScanResult, ToolName, WorkflowRun,
+  CellOverride, ClarificationEntry, CustomRule, DetectorKey, HumanDecision, Invocation, OtelSpan, Policy, Receipt,
+  Role, RoleId, RunStatus, ScanResult, ToolName, WorkflowRun,
 } from './types';
 
-export { LS_KEY, readPrefs, type Prefs };
+export { HANDOFF_KEY, LS_KEY, consumeHandoff, readPrefs, subscribePrefsStorage, writeHandoff, type HandoffPayload, type HandoffTarget, type Prefs };
 const CHANNEL = 'guardflow-sync';
+const NESTED_QUANTIFIER_RE = /^\^?\((?:\?:)?(?:\w|\\[dDsSwW]|\.)[+*]\)[+*]\$?$/;
+
+export function validateCustomPattern(pattern: string): string | null {
+  const problem = validatePattern(pattern);
+  if (problem) return problem;
+  return NESTED_QUANTIFIER_RE.test(pattern)
+    ? 'Nested quantifiers can cause excessive backtracking (ReDoS). Use a single quantifier.'
+    : null;
+}
 
 export interface Snapshot {
   status: 'booting' | 'ready' | 'error';
@@ -29,6 +41,7 @@ export interface Snapshot {
   notice: string;
   seedHead: string;
   seedCount: number;
+  canUndoReset: boolean;
   revision: number;
 }
 
@@ -45,7 +58,100 @@ export interface Checkpoint {
   notice: string;
 }
 
+export interface CheckpointVerifyResult {
+  valid: boolean;
+  signature_valid: boolean;
+  matches_ledger: boolean | null;
+  seq: number;
+  head_hash: string;
+  ts: string;
+  algorithm: string;
+  reason: string;
+}
+
 export const CHECKPOINT_NOTICE = 'Browser-generated key proves artifact integrity and consistency, not PKI identity attestation.';
+
+function fromB64url(input: string): Uint8Array<ArrayBuffer> {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (input.length % 4)) % 4);
+  const bin = atob(padded);
+  const out = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+export async function verifyCheckpoint(data: unknown, receipts?: Receipt[]): Promise<CheckpointVerifyResult> {
+  const c = data as Partial<Checkpoint> | null;
+  if (
+    !c || typeof c !== 'object' || c.format !== 'guardflow-checkpoint' || c.v !== 1 ||
+    typeof c.seq !== 'number' || !Number.isInteger(c.seq) || c.seq < 1 ||
+    typeof c.head_hash !== 'string' || !/^[0-9a-f]{64}$/i.test(c.head_hash) ||
+    typeof c.ts !== 'string' || !c.ts ||
+    (c.algorithm !== 'Ed25519' && c.algorithm !== 'ECDSA-P256-SHA256') ||
+    !c.public_jwk || typeof c.public_jwk !== 'object' ||
+    typeof c.signature_b64url !== 'string' || !c.signature_b64url
+  ) {
+    throw new Error('Not a valid GuardFlow v1 signed checkpoint JSON file.');
+  }
+  const isEd = c.algorithm === 'Ed25519';
+  const signAlg = isEd ? { name: 'Ed25519' } : { name: 'ECDSA', hash: 'SHA-256' };
+  const importAlg = isEd ? { name: 'Ed25519' } : { name: 'ECDSA', namedCurve: 'P-256' };
+  let signatureValid = false;
+  try {
+    const pub = await crypto.subtle.importKey('jwk', c.public_jwk, importAlg, true, ['verify']);
+    const message = utf8(jcs({ seq: c.seq, head_hash: c.head_hash, ts: c.ts }));
+    signatureValid = await crypto.subtle.verify(signAlg, pub, fromB64url(c.signature_b64url), message);
+  } catch {
+    signatureValid = false;
+  }
+  let matchesLedger: boolean | null = null;
+  if (receipts) {
+    const entry = receipts.find((r) => r.seq === c.seq);
+    matchesLedger = entry ? entry.hash === c.head_hash : null;
+  }
+  const valid = signatureValid && matchesLedger !== false;
+  const reason = !signatureValid
+    ? 'Cryptographic signature verification failed for this checkpoint payload.'
+    : matchesLedger === false
+      ? `Signature is valid, but head_hash does not match local receipt #${c.seq}.`
+      : matchesLedger === true
+        ? `Signature valid and matches local receipt #${c.seq}.`
+        : `Signature valid; local ledger has no receipt #${c.seq} to compare.`;
+  return {
+    valid,
+    signature_valid: signatureValid,
+    matches_ledger: matchesLedger,
+    seq: c.seq,
+    head_hash: c.head_hash,
+    ts: c.ts,
+    algorithm: c.algorithm,
+    reason,
+  };
+}
+
+function prefsEqual(a: Prefs, b: Prefs): boolean {
+  if (a.theme !== b.theme || a.profile !== b.profile) return false;
+  for (const k of Object.keys(DEFAULT_POLICY) as DetectorKey[]) {
+    if (a.policy[k] !== b.policy[k]) return false;
+  }
+  return true;
+}
+
+interface UndoSnapshot {
+  prefs: Prefs;
+  workflows: WorkflowRun[];
+  receipts: Receipt[];
+  invocations: Invocation[];
+  overrides: Overrides;
+  rules: CustomRule[];
+  seedHead: string;
+  seedCount: number;
+  session: Map<string, string>;
+  calls: { role: Role; t: number }[];
+  keyRows: KeyRow[];
+  workspaceKey: CryptoKey | null;
+}
+
+type BroadcastType = 'changed' | 'reset-start' | 'reset-done' | 'restored';
 
 const nowIso = () => new Date().toISOString();
 
@@ -93,7 +199,7 @@ export function rawFor(run: WorkflowRun, session: Map<string, string>): string |
 class Engine {
   private snap: Snapshot = {
     status: 'booting', error: null, prefs: readPrefs(), workflows: [], receipts: [], invocations: [], overrides: {}, rules: [],
-    persistence: 'indexeddb', notice: '', seedHead: '', seedCount: 0, revision: 0,
+    persistence: 'indexeddb', notice: '', seedHead: '', seedCount: 0, canUndoReset: false, revision: 0,
   };
   private listeners = new Set<() => void>();
   private db: DB | null = null;
@@ -101,6 +207,9 @@ class Engine {
   private queue: Promise<unknown> = Promise.resolve();
   private calls: { role: Role; t: number }[] = [];
   private keyMode: 'seed' | 'random' | null = null;
+  private currentKey: CryptoKey | null = null;
+  private undoSnapshot: UndoSnapshot | null = null;
+  private stopStorageSync: (() => void) | null = null;
   readonly session = new Map<string, string>();
 
   subscribe = (fn: () => void) => {
@@ -146,8 +255,14 @@ class Engine {
         this.chan = new BroadcastChannel(CHANNEL);
         this.chan.onmessage = (ev: MessageEvent<{ type: string }>) => void this.onPeerMessage(ev.data.type);
       }
+      if (!this.stopStorageSync) {
+        this.stopStorageSync = subscribePrefsStorage((next) => {
+          if (!prefsEqual(this.snap.prefs, next)) this.set({ prefs: next });
+        });
+      }
       await this.openDb();
       const key = await this.workspaceKey();
+      this.currentKey = key;
       piiClient.init(key);
       if (!(await this.loadFromDb())) await this.seedAll();
       if (!writePrefs(this.snap.prefs)) this.set({ notice: 'Browser storage is full or blocked. Changes stay in this tab only.' });
@@ -196,20 +311,30 @@ class Engine {
     if (type === 'reset-start') {
       this.db?.close();
       this.db = null;
-    } else if (type === 'reset-done' || type === 'changed') {
+    } else if (type === 'reset-done' || type === 'restored' || type === 'changed') {
       await this.enqueue(async () => {
         if (!this.db) await this.openDb();
-        if (type === 'reset-done') piiClient.init(await this.workspaceKey());
+        if (type === 'reset-done' || type === 'restored') {
+          const key = await this.workspaceKey();
+          this.currentKey = key;
+          piiClient.init(key);
+        }
         if (!(await this.loadFromDb())) {
           this.set({ notice: 'Another tab changed the workspace key mode. Reload to resume in this mode.' });
           return;
         }
-        this.set({ prefs: readPrefs(), notice: type === 'reset-done' ? 'Another tab reset the demo. This tab reloaded the seeded state.' : this.snap.notice });
+        const notice =
+          type === 'reset-done'
+            ? 'Another tab reset the demo. This tab reloaded the seeded state.'
+            : type === 'restored'
+              ? 'Another tab restored the previous workspace state.'
+              : this.snap.notice;
+        this.set({ prefs: readPrefs(), notice });
       });
     }
   }
 
-  private broadcast(type: 'changed' | 'reset-start' | 'reset-done') {
+  private broadcast(type: BroadcastType) {
     try {
       this.chan?.postMessage({ type });
     } catch {
@@ -242,7 +367,7 @@ class Engine {
   }
 
   /** Persist a batch in one strict-durability transaction, then notify other tabs. */
-  private async persist(write: (tx: RwTx) => void, reseed = false) {
+  private async persist(write: (tx: RwTx) => void, reseed = false, event: BroadcastType | null = 'changed') {
     if (!this.db) return;
     const tx = this.db.transaction([...STORES] as StoreName[], 'readwrite', { durability: 'strict' });
     if (!reseed && (await tx.objectStore('meta').get('seed_key_mode'))?.value !== this.keyMode) {
@@ -250,7 +375,7 @@ class Engine {
     }
     write(tx);
     await tx.done;
-    this.broadcast('changed');
+    if (event) this.broadcast(event);
   }
 
   // ---------------------------------------------------------------- workflow pipeline
@@ -348,10 +473,10 @@ class Engine {
     this.set({ workflows, receipts, invocations: [], overrides: {}, rules: structuredClone(DEFAULT_RULES), seedHead: head, seedCount: receipts.length });
   }
 
-  runWorkflow(profileId: string, title: string, text: string, role: Role = 'people_ops'): Promise<WorkflowRun> {
+  runWorkflow(profileId: string, title: string, text: string, actorRole: RoleId = 'people_ops'): Promise<WorkflowRun> {
     return this.enqueue(async () => {
       const id = `wf-${randomHex(4)}`;
-      const { run, receipt } = await this.createRun({ id, profile_id: profileId, title: title.trim() || 'Untitled HR request', role, text, raw_ref: 'session' }, nowIso(), this.snap.receipts.at(-1));
+      const { run, receipt } = await this.createRun({ id, profile_id: profileId, title: title.trim() || 'Untitled HR request', role: actorRole, text, raw_ref: 'session' }, nowIso(), this.snap.receipts.at(-1));
       this.session.set(id, text);
       await this.persist((tx) => {
         void tx.objectStore('workflows').put(run);
@@ -369,12 +494,124 @@ class Engine {
       if (run.status !== 'pending_human_approval') throw new Error(`Workflow is ${run.status.replace(/_/g, ' ')}; no human decision is pending.`);
       const { receipt, decision: d } = await this.decisionReceipt(run, decision, 'hrbp_approver', notes, nowIso(), this.snap.receipts.at(-1));
       const status: RunStatus = decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : 'edits_requested';
-      const updated: WorkflowRun = { ...run, status, decision: d };
+      const prevHistory = run.decision_history ?? (run.decision ? [run.decision] : []);
+      const updated: WorkflowRun = { ...run, status, decision: d, decision_history: [...prevHistory, d] };
       await this.persist((tx) => {
         void tx.objectStore('workflows').put(updated);
         void tx.objectStore('receipts').put(receipt);
       });
       this.set({ workflows: this.snap.workflows.map((w) => (w.id === runId ? updated : w)), receipts: [...this.snap.receipts, receipt] });
+      return updated;
+    });
+  }
+
+  clarifyWorkflow(runId: string, replyText: string, actor?: RoleId): Promise<WorkflowRun> {
+    return this.enqueue(async () => {
+      const run = this.snap.workflows.find((w) => w.id === runId);
+      if (!run) throw new Error(`Workflow ${runId} not found`);
+      if (run.status !== 'edits_requested') throw new Error(`Workflow is ${run.status.replace(/_/g, ' ')}; clarification is only accepted when edits are requested.`);
+      const trimmed = replyText.trim();
+      if (!trimmed) throw new Error('Enter a clarification reply before resubmitting.');
+      const scan = await this.scan(trimmed);
+      if (scan.leaks > 0) throw new Error('Clarification failed the second-pass privacy scan.');
+      const ts = nowIso();
+      const replyActor = actor ?? run.actor_role;
+      const receipt = await buildReceipt(
+        this.snap.receipts.at(-1),
+        replyActor,
+        'workflow.clarified',
+        {
+          workflow_id: run.id,
+          status: 'pending_human_approval',
+          message_sha256: scan.sanitized_sha256,
+          message_withheld: withheldSummary(scan),
+          leaks_after_rescan: scan.leaks,
+        },
+        ts,
+      );
+      const entry: ClarificationEntry = {
+        id: `clar-${randomHex(4)}`,
+        actor: replyActor,
+        message: scan.sanitized,
+        timestamp: ts,
+        receipt_seq: receipt.seq,
+        receipt_hash: receipt.hash,
+      };
+      const decision_history = run.decision_history ?? (run.decision ? [run.decision] : undefined);
+      const updated: WorkflowRun = {
+        ...run,
+        status: 'pending_human_approval',
+        clarifications: [...(run.clarifications ?? []), entry],
+        ...(decision_history ? { decision_history } : {}),
+      };
+      await this.persist((tx) => {
+        void tx.objectStore('workflows').put(updated);
+        void tx.objectStore('receipts').put(receipt);
+      });
+      this.set({ workflows: this.snap.workflows.map((w) => (w.id === runId ? updated : w)), receipts: [...this.snap.receipts, receipt] });
+      return updated;
+    });
+  }
+
+  countersignWorkflow(runId: string, notes = ''): Promise<WorkflowRun> {
+    return this.enqueue(async () => {
+      const run = this.snap.workflows.find((w) => w.id === runId);
+      if (!run) throw new Error(`Workflow ${runId} not found`);
+      if (run.status !== 'finance_countersign') throw new Error(`Workflow is ${run.status.replace(/_/g, ' ')}; no Finance countersign is pending.`);
+      const trimmed = notes.trim();
+      const scan = trimmed ? await this.scan(trimmed) : null;
+      if (scan && scan.leaks > 0) throw new Error('Countersign notes failed the second-pass privacy scan.');
+      const ts = nowIso();
+      const reviewer = 'finance_approver';
+      const receipt = await buildReceipt(
+        this.snap.receipts.at(-1),
+        reviewer,
+        'human_gate.finance_countersign',
+        {
+          workflow_id: run.id,
+          decision: 'approve',
+          countersign: 'finance',
+          notes_sha256: scan?.sanitized_sha256 ?? '',
+          notes_withheld: scan ? withheldSummary(scan) : {},
+        },
+        ts,
+      );
+      const d: HumanDecision = {
+        decision: 'approve',
+        reviewer,
+        notes: scan?.sanitized ?? '',
+        ts,
+        receipt_seq: receipt.seq,
+        receipt_hash: receipt.hash,
+      };
+      const prevHistory = run.decision_history ?? (run.decision ? [run.decision] : []);
+      const updated: WorkflowRun = {
+        ...run,
+        status: 'approved',
+        decision: d,
+        decision_history: [...prevHistory, d],
+      };
+      await this.persist((tx) => {
+        void tx.objectStore('workflows').put(updated);
+        void tx.objectStore('receipts').put(receipt);
+      });
+      this.set({ workflows: this.snap.workflows.map((w) => (w.id === runId ? updated : w)), receipts: [...this.snap.receipts, receipt] });
+      return updated;
+    });
+  }
+
+  toggleChecklistItem(runId: string, itemId: string): Promise<WorkflowRun> {
+    return this.enqueue(async () => {
+      const run = this.snap.workflows.find((w) => w.id === runId);
+      if (!run) throw new Error(`Workflow ${runId} not found`);
+      if (!run.checklist.some((c) => c.id === itemId)) return run;
+      const checklist_checked = { ...(run.checklist_checked ?? {}) };
+      checklist_checked[itemId] = !checklist_checked[itemId];
+      const updated: WorkflowRun = { ...run, checklist_checked };
+      await this.persist((tx) => {
+        void tx.objectStore('workflows').put(updated);
+      });
+      this.set({ workflows: this.snap.workflows.map((w) => (w.id === runId ? updated : w)) });
       return updated;
     });
   }
@@ -394,6 +631,25 @@ class Engine {
         void tx.objectStore('receipts').put(receipt);
       });
       this.set({ overrides, receipts: [...this.snap.receipts, receipt] });
+    });
+  }
+
+  resetOverrides(): Promise<number> {
+    return this.enqueue(async () => {
+      const cleared = Object.keys(this.snap.overrides).sort();
+      const receipt = await buildReceipt(
+        this.snap.receipts.at(-1),
+        'people_ops',
+        'rbac.reset',
+        { cleared_count: cleared.length, cleared_cells: cleared, state: 'baseline', sod_conflict: [] },
+        nowIso(),
+      );
+      await this.persist((tx) => {
+        void tx.objectStore('rbac').clear();
+        void tx.objectStore('receipts').put(receipt);
+      });
+      this.set({ overrides: {}, receipts: [...this.snap.receipts, receipt] });
+      return cleared.length;
     });
   }
 
@@ -435,7 +691,7 @@ class Engine {
   // ---------------------------------------------------------------- PII rules + prefs
   addRule(name: string, pattern: string): Promise<CustomRule> {
     return this.enqueue(async () => {
-      const problem = validatePattern(pattern);
+      const problem = validateCustomPattern(pattern);
       if (problem) throw new Error(problem);
       const rule: CustomRule = { id: `rule-${randomHex(4)}`, name: name.trim() || 'CUSTOM', pattern, enabled: true };
       const receipt = await buildReceipt(this.snap.receipts.at(-1), 'people_ops', 'pii.rule_added', { rule_id: rule.id, name: rule.name, pattern }, nowIso());
@@ -445,6 +701,29 @@ class Engine {
       });
       this.set({ rules: [...this.snap.rules, rule], receipts: [...this.snap.receipts, receipt] });
       return rule;
+    });
+  }
+
+  updateCustomRule(id: string, name: string, pattern: string): Promise<CustomRule> {
+    return this.enqueue(async () => {
+      const rule = this.snap.rules.find((r) => r.id === id);
+      if (!rule) throw new Error(`Custom rule ${id} not found`);
+      const problem = validateCustomPattern(pattern);
+      if (problem) throw new Error(problem);
+      const next: CustomRule = { ...rule, name: name.trim() || 'CUSTOM', pattern };
+      const receipt = await buildReceipt(
+        this.snap.receipts.at(-1),
+        'people_ops',
+        'pii.rule_updated',
+        { rule_id: id, name: next.name, pattern: next.pattern, previous_name: rule.name },
+        nowIso(),
+      );
+      await this.persist((tx) => {
+        void tx.objectStore('rules').put(next);
+        void tx.objectStore('receipts').put(receipt);
+      });
+      this.set({ rules: this.snap.rules.map((r) => (r.id === id ? next : r)), receipts: [...this.snap.receipts, receipt] });
+      return next;
     });
   }
 
@@ -467,6 +746,10 @@ class Engine {
     const prefs = { ...this.snap.prefs, ...patch };
     const ok = writePrefs(prefs);
     this.set({ prefs, notice: ok ? this.snap.notice : 'Browser storage is full or blocked. Preferences stay in this tab only.' });
+  }
+
+  resetPolicy(): void {
+    this.setPrefs({ policy: { ...DEFAULT_POLICY } });
   }
 
   // ---------------------------------------------------------------- ledger utilities
@@ -498,6 +781,10 @@ class Engine {
       format: 'guardflow-checkpoint', v: 1, seq: head.seq, head_hash: head.hash, ts, algorithm: row.algorithm ?? 'Ed25519',
       public_jwk: row.publicJwk!, signature_b64url: b64url(signature), verified_locally: verified, notice: CHECKPOINT_NOTICE,
     };
+  }
+
+  verifyCheckpoint(data: unknown): Promise<CheckpointVerifyResult> {
+    return verifyCheckpoint(data, this.snap.receipts);
   }
 
   exportState() {
@@ -537,8 +824,9 @@ class Engine {
         void tx.objectStore('meta').put({ key: 'seed_head', value: this.snap.seedHead });
         void tx.objectStore('meta').put({ key: 'seed_count', value: this.snap.seedCount });
       });
+      this.undoSnapshot = null;
       this.set({
-        workflows: d.workflows, receipts: [...d.receipts].sort((a, b) => a.seq - b.seq), invocations: d.invocations, rules: d.rules, overrides,
+        workflows: d.workflows, receipts: [...d.receipts].sort((a, b) => a.seq - b.seq), invocations: d.invocations, rules: d.rules, overrides, canUndoReset: false,
       });
       if (d.prefs) this.setPrefs({ policy: { ...DEFAULT_POLICY, ...d.prefs.policy } });
       return { receipts: d.receipts.length, workflows: d.workflows.length };
@@ -547,6 +835,23 @@ class Engine {
 
   reset(): Promise<void> {
     return this.enqueue(async () => {
+      const keyRows = this.db ? await this.db.getAll('keys').catch(() => [] as KeyRow[]) : [];
+      const preReset: UndoSnapshot | null = this.snap.status === 'ready'
+        ? {
+            prefs: structuredClone(this.snap.prefs),
+            workflows: structuredClone(this.snap.workflows),
+            receipts: structuredClone(this.snap.receipts),
+            invocations: structuredClone(this.snap.invocations),
+            overrides: structuredClone(this.snap.overrides),
+            rules: structuredClone(this.snap.rules),
+            seedHead: this.snap.seedHead,
+            seedCount: this.snap.seedCount,
+            session: new Map(this.session),
+            calls: [...this.calls],
+            keyRows,
+            workspaceKey: this.currentKey,
+          }
+        : null;
       this.broadcast('reset-start');
       this.db?.close();
       this.db = null;
@@ -560,13 +865,66 @@ class Engine {
       this.calls = [];
       await this.openDb();
       const key = await this.workspaceKey();
+      this.currentKey = key;
       piiClient.init(key);
       await this.seedAll();
       const prefs: Prefs = { ...defaultPrefs(), theme: this.snap.prefs.theme, profile: this.snap.prefs.profile };
       writePrefs(prefs);
-      this.set({ prefs, notice: '' });
+      this.undoSnapshot = preReset;
+      this.set({ prefs, notice: '', canUndoReset: preReset !== null });
       this.broadcast('reset-done');
     });
+  }
+
+  undoReset(): Promise<boolean> {
+    return this.enqueue(async () => {
+      const saved = this.undoSnapshot;
+      if (!saved) return false;
+      await this.persist((tx) => {
+        for (const name of DATA_STORES) void tx.objectStore(name).clear();
+        for (const r of saved.receipts) void tx.objectStore('receipts').put(r);
+        for (const w of saved.workflows) void tx.objectStore('workflows').put(w);
+        for (const i of saved.invocations) void tx.objectStore('invocations').put(i);
+        for (const r of saved.rules) void tx.objectStore('rules').put(r);
+        for (const [key, state] of Object.entries(saved.overrides)) void tx.objectStore('rbac').put({ key, state });
+        if (saved.keyRows.length) {
+          void tx.objectStore('keys').clear();
+          for (const row of saved.keyRows) void tx.objectStore('keys').put(row);
+        }
+        void tx.objectStore('meta').put({ key: 'seed', value: SEED });
+        void tx.objectStore('meta').put({ key: 'seed_key_mode', value: this.keyMode });
+        void tx.objectStore('meta').put({ key: 'seed_head', value: saved.seedHead });
+        void tx.objectStore('meta').put({ key: 'seed_count', value: saved.seedCount });
+      }, true, null);
+      this.undoSnapshot = null;
+      const key = saved.workspaceKey ?? (await this.workspaceKey());
+      this.currentKey = key;
+      piiClient.init(key);
+      this.session.clear();
+      for (const [k, v] of saved.session) this.session.set(k, v);
+      this.calls = [...saved.calls];
+      const ok = writePrefs(saved.prefs);
+      this.set({
+        prefs: saved.prefs,
+        workflows: saved.workflows,
+        receipts: saved.receipts,
+        invocations: saved.invocations,
+        overrides: saved.overrides,
+        rules: saved.rules,
+        seedHead: saved.seedHead,
+        seedCount: saved.seedCount,
+        canUndoReset: false,
+        notice: ok ? '' : 'Browser storage is full or blocked. Preferences stay in this tab only.',
+      });
+      this.broadcast('restored');
+      return true;
+    });
+  }
+
+  clearUndoReset(): void {
+    if (!this.undoSnapshot && !this.snap.canUndoReset) return;
+    this.undoSnapshot = null;
+    this.set({ canUndoReset: false });
   }
 }
 

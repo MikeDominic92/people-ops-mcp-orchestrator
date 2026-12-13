@@ -8,6 +8,14 @@ export const PROFILES = profilesJson as unknown as Profile[];
 export const DEFAULT_PROFILE = 'deepgram-people-ai-ops';
 
 export const LS_KEY = 'guardflow:v1:state';
+export const HANDOFF_KEY = 'guardflow:v1:handoff';
+
+export type HandoffTarget = 'workflows' | 'pii';
+
+export interface HandoffPayload {
+  text: string;
+  target: HandoffTarget;
+}
 
 export interface Prefs {
   v: 1;
@@ -52,4 +60,46 @@ export function writePrefs(p: Prefs): boolean {
   } catch {
     return false; // QuotaExceededError / SecurityError: keep running in memory
   }
+}
+
+export function writeHandoff(payload: HandoffPayload): boolean {
+  try {
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ text: payload.text, target: payload.target }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function consumeHandoff(expectedTarget?: HandoffTarget): HandoffPayload | null {
+  try {
+    const raw = sessionStorage.getItem(HANDOFF_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<HandoffPayload> | null;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.text !== 'string' || (parsed.target !== 'workflows' && parsed.target !== 'pii')) {
+      sessionStorage.removeItem(HANDOFF_KEY);
+      return null;
+    }
+    if (expectedTarget && parsed.target !== expectedTarget) return null;
+    sessionStorage.removeItem(HANDOFF_KEY);
+    return { text: parsed.text, target: parsed.target };
+  } catch {
+    try {
+      sessionStorage.removeItem(HANDOFF_KEY);
+    } catch {
+      /* storage blocked */
+    }
+    return null;
+  }
+}
+
+/** Listen for cross-tab localStorage updates to guardflow:v1:state. */
+export function subscribePrefsStorage(onChange: (prefs: Prefs) => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const onStorage = (ev: StorageEvent) => {
+    if (ev.key !== null && ev.key !== LS_KEY) return;
+    onChange(readPrefs());
+  };
+  window.addEventListener('storage', onStorage);
+  return () => window.removeEventListener('storage', onStorage);
 }

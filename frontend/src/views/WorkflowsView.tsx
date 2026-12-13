@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EgressList } from '../components/EgressList';
-import { BlockIcon, CheckIcon, ClockIcon, EscalateIcon, LockIcon, NoteIcon, ReturnIcon, SealIcon, ShieldIcon, SparkIcon, TokenIcon } from '../components/Icons';
+import { BlockIcon, CheckIcon, ChevronIcon, ClockIcon, EscalateIcon, LockIcon, NoteIcon, ReturnIcon, SealIcon, ShieldIcon, SparkIcon, TokenIcon } from '../components/Icons';
 import { leakLabel, RedactedText, SanitizedText, WithheldBar } from '../components/Redaction';
 import { TurnChip } from '../components/TurnQueue';
 import { scanKey, useLiveScan } from '../hooks';
-import { queueOrder, STATUS_LABEL } from '../engine/selectors';
+import { ROLES } from '../engine/rbac';
+import { checklistProgress, decisionHistoryOf, queueOrder, STATUS_LABEL, TURN_LABEL, turnOf } from '../engine/selectors';
 import { engine, rawFor, type Snapshot } from '../engine/store';
-import type { HumanDecision, Profile, WorkflowRun } from '../engine/types';
+import type { ClarificationEntry, CustomRule, HumanDecision, Profile, RoleId, WorkflowRun } from '../engine/types';
 
 interface Props {
   snap: Snapshot;
@@ -16,12 +17,174 @@ interface Props {
   onSelect: (id: string) => void;
   focusSignal: number;
   notify: (m: string) => void;
+  onOpenReceipt?: (seq: number) => void;
+  handoffText?: string | null;
+  onConsumeHandoff?: () => void;
+  composerFocusSignal?: number;
 }
 
-export function WorkflowsView({ snap, profile, runs, selectedRunId, onSelect, focusSignal, notify }: Props) {
+const PRIVACY_EXPORT_NOTICE = 'Sanitized tokens and receipt hash only. Raw PII never leaves this browser tab.';
+
+const SOP_CONTEXT: Record<string, string> = {
+  'SOP-001': 'IT provisions hardware, SSO, and baseline apps before Day 1 using tokenized identity records.',
+  'SOP-002': 'People Ops verifies I-9 eligibility from tokenized identity fields; raw SSN never leaves the browser.',
+  'SOP-003': 'Compensation, equity, and leveling decisions stay with HR calibration and Total Rewards.',
+  'SOP-004': 'ADA and medical accommodations are handled through the confidential HR interactive process.',
+  'SOP-005': 'Hiring manager schedules the Day-1 intro and shares the 30/60/90 onboarding template.',
+  'SOP-006': 'SecOps confirms business justification, least-privilege read scope, and named human IdP approval.',
+  'SOP-007': 'Security Lead reviews separation-of-duties conflicts before approving privileged access.',
+  'SOP-008': 'Contractor access expiry aligns with the contract end date and is audited on renewal.',
+  'SOP-009': 'SecOps quarantines tickets containing prompt-injection or privilege-escalation patterns.',
+  'SOP-010': 'Ops Analyst scores recurring requests with the diagnose-before-you-build rubric before publishing KB answers.',
+  'SOP-011': 'RevOps Engineering verifies HMAC webhook signatures and idempotency keys prior to replay.',
+  'SOP-012': 'Failed webhook deliveries route to dead-letter with an auditable replay plan.',
+  'SOP-013': 'CRM write-backs apply to sandbox first and require named lead approval before production promotion.',
+  'SOP-014': 'AI Ops attaches OpenTelemetry traces to every handoff; CS Lead owns customer commitments.',
+  'SOP-015': 'Prompt changes require passing regression evals with Wilson 95% lower bound at or above 0.90.',
+};
+
+async function copyText(value: string, label: string, notify: (m: string) => void) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = value;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    notify(`Copied ${label} to clipboard.`);
+  } catch {
+    notify(`Could not copy ${label} in this browser context.`);
+  }
+}
+
+function downloadText(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function sanitizedCaseJson(run: WorkflowRun) {
+  const history = decisionHistoryOf(run);
+  return {
+    format: 'guardflow-case',
+    v: 1,
+    notice: PRIVACY_EXPORT_NOTICE,
+    id: run.id,
+    profile_id: run.profile_id,
+    title: run.title,
+    actor_role: run.actor_role,
+    created_at: run.created_at,
+    status: run.status,
+    receipt_seq: run.receipt_seq,
+    receipt_hash: run.receipt_hash,
+    sanitized_sha256: run.sanitized_sha256,
+    sanitized: run.sanitized,
+    withheld: run.withheld,
+    leaks: run.leaks,
+    injection: run.injection,
+    route: run.route,
+    checklist: run.checklist.map((c) => ({ ...c, checked: !!run.checklist_checked?.[c.id] })),
+    clarifications: run.clarifications ?? [],
+    decisions: history,
+  };
+}
+
+function sanitizedCaseMarkdown(run: WorkflowRun): string {
+  const history = decisionHistoryOf(run);
+  const progress = checklistProgress(run);
+  const lines: string[] = [
+    `# ${run.title}`,
+    '',
+    `> ${PRIVACY_EXPORT_NOTICE}`,
+    '',
+    `- **Case ID**: \`${run.id}\``,
+    `- **Status**: ${STATUS_LABEL[run.status]} (\`${run.status}\`)`,
+    `- **Requester role**: ${run.actor_role.replace(/_/g, ' ')}`,
+    `- **Created**: ${run.created_at}`,
+    `- **Receipt**: #${run.receipt_seq} (\`${run.receipt_hash}\`)`,
+    `- **Sanitized SHA-256**: \`${run.sanitized_sha256}\``,
+    `- **Re-scan leaks**: ${run.leaks}`,
+    '',
+    '## Sanitized Prompt',
+    '',
+    '```text',
+    run.sanitized || '(empty)',
+    '```',
+    '',
+    '## Withheld From External AI',
+    '',
+  ];
+  if (run.withheld.length === 0) {
+    lines.push('- None detected.');
+  } else {
+    for (const w of run.withheld) {
+      lines.push(`- **${w.label}** (${w.count}): ${w.tokens.map((t) => `\`${t}\``).join(', ')}`);
+    }
+  }
+  if (run.checklist.length > 0) {
+    lines.push('', `## Draft Checklist (${progress.completed}/${progress.total})`, '');
+    for (const c of run.checklist) {
+      const box = run.checklist_checked?.[c.id] ? 'x' : ' ';
+      lines.push(`- [${box}] ${c.item} (${c.sop_id} · ${c.owner})`);
+    }
+  }
+  if (run.clarifications && run.clarifications.length > 0) {
+    lines.push('', '## Clarification Thread', '');
+    for (const c of run.clarifications) {
+      lines.push(`- **${c.actor.replace(/_/g, ' ')}** (${c.timestamp}, receipt #${c.receipt_seq}): ${c.message}`);
+    }
+  }
+  if (history.length > 0) {
+    lines.push('', '## Human Decisions', '');
+    for (const d of history) {
+      lines.push(`- **${d.decision.replace('_', ' ')}** by ${formatReviewer(d.reviewer)} (${d.ts}, receipt #${d.receipt_seq})${d.notes ? `: ${d.notes}` : ''}`);
+    }
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+function formatReviewer(reviewer: string): string {
+  if (reviewer === 'hrbp_approver') return 'Elena Vance · HRBP Approver (elena.vance@hrbp.invalid)';
+  if (reviewer === 'finance_approver') return 'Finance Approver';
+  return reviewer.replace(/_/g, ' ');
+}
+
+export function WorkflowsView({
+  snap,
+  profile,
+  runs,
+  selectedRunId,
+  onSelect,
+  focusSignal,
+  notify,
+  onOpenReceipt,
+  handoffText,
+  onConsumeHandoff,
+  composerFocusSignal,
+}: Props) {
   const ordered = useMemo(() => queueOrder(runs), [runs]);
   const run = runs.find((r) => r.id === selectedRunId) ?? ordered[0];
   const heading = useRef<HTMLHeadingElement>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+
+  const focusComposer = useCallback(() => {
+    promptRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
+    promptRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     // Keep the initial case and its receipt in view when a decision reorders the queue.
@@ -31,6 +194,10 @@ export function WorkflowsView({ snap, profile, runs, selectedRunId, onSelect, fo
   useEffect(() => {
     if (focusSignal > 0) heading.current?.focus();
   }, [focusSignal, selectedRunId]);
+
+  useEffect(() => {
+    if (composerFocusSignal && composerFocusSignal > 0) focusComposer();
+  }, [composerFocusSignal, focusComposer]);
 
   return (
     <section aria-labelledby="desk-title" className="view view-desk" data-testid="view-workflows">
@@ -42,9 +209,62 @@ export function WorkflowsView({ snap, profile, runs, selectedRunId, onSelect, fo
         </div>
       </header>
 
-      {run && <RunDetail key={run.id} run={run} raw={rawFor(run, engine.session)} headingRef={heading} notify={notify} />}
+      {ordered.length > 0 && run && (
+        <div className="mobile-case-switcher" data-testid="mobile-case-switcher">
+          <label htmlFor="mobile-case-select" className="field-label mobile-case-label">
+            Active case <span className="num">({ordered.length})</span>
+          </label>
+          <div className="select-wrap">
+            <select
+              id="mobile-case-select"
+              className="select"
+              value={run.id}
+              onChange={(e) => onSelect(e.target.value)}
+              data-testid="mobile-case-select"
+            >
+              {ordered.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {TURN_LABEL[turnOf(r.status)]} · {r.title} ({r.id})
+                </option>
+              ))}
+            </select>
+            <ChevronIcon className="select-chevron" />
+          </div>
+        </div>
+      )}
 
-      <Composer profile={profile} snap={snap} onRan={(id) => onSelect(id)} notify={notify} />
+      {run ? (
+        <RunDetail
+          key={run.id}
+          run={run}
+          profile={profile}
+          rules={snap.rules}
+          raw={rawFor(run, engine.session)}
+          headingRef={heading}
+          notify={notify}
+          onOpenReceipt={onOpenReceipt}
+        />
+      ) : (
+        <section className="card desk-empty" aria-labelledby="desk-empty-title" data-testid="desk-empty">
+          <h2 id="desk-empty-title" className="card-title">No HR requests in this workspace yet</h2>
+          <p className="muted small">
+            Start a new request below. GuardFlow replaces sensitive fields with local HMAC vault tokens before drafting a checklist for human review.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={focusComposer} data-testid="desk-empty-new">
+            + New HR request
+          </button>
+        </section>
+      )}
+
+      <Composer
+        profile={profile}
+        snap={snap}
+        onRan={(id) => onSelect(id)}
+        notify={notify}
+        handoffText={handoffText}
+        onConsumeHandoff={onConsumeHandoff}
+        promptRef={promptRef}
+      />
     </section>
   );
 }
@@ -121,16 +341,182 @@ function PipelineBar({ run, raw }: { run: WorkflowRun; raw: string | null }) {
   );
 }
 
+// ------------------------------------------------------------------ case actions popover
+function CaseActionsMenu({ run, notify }: { run: WorkflowRun; notify: (m: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback((returnFocus = false) => {
+    setOpen(false);
+    if (returnFocus) btnRef.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) close(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(true);
+      }
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, close]);
+
+  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+    if (!items.length) return;
+    const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(idx + 1) % items.length]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(idx - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  };
+
+  const exportMd = () => {
+    downloadText(`guardflow-case-${run.id}.md`, sanitizedCaseMarkdown(run), 'text/markdown;charset=utf-8');
+    notify(`Exported sanitized case ${run.id} as Markdown.`);
+    close(true);
+  };
+
+  const exportJson = () => {
+    downloadText(`guardflow-case-${run.id}.json`, JSON.stringify(sanitizedCaseJson(run), null, 2) + '\n', 'application/json');
+    notify(`Exported sanitized case ${run.id} as JSON.`);
+    close(true);
+  };
+
+  return (
+    <div ref={wrapRef} className="case-actions-wrap">
+      <button
+        ref={btnRef}
+        type="button"
+        className="btn btn-quiet case-actions-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label="Case actions"
+        onClick={() => setOpen((v) => !v)}
+        data-testid="case-actions-btn"
+      >
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {open && (
+        <div ref={menuRef} id={menuId} className="case-actions-menu" data-testid="case-actions-menu" onKeyDown={onMenuKeyDown}>
+          <div role="menu" aria-label="Case actions" className="case-actions-list">
+            <button
+              type="button"
+              role="menuitem"
+              className="case-actions-item"
+              onClick={() => {
+                void copyText(run.sanitized, 'sanitized prompt', notify);
+                close(true);
+              }}
+              data-testid="action-copy-sanitized"
+            >
+              Copy sanitized prompt
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="case-actions-item"
+              onClick={() => {
+                void copyText(run.sanitized_sha256, 'SHA-256 hash', notify);
+                close(true);
+              }}
+              data-testid="action-copy-hash"
+            >
+              Copy SHA-256 hash
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="case-actions-item"
+              onClick={exportMd}
+              data-testid="action-export-md"
+            >
+              Export sanitized case (Markdown)
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="case-actions-item"
+              onClick={exportJson}
+              data-testid="action-export-json"
+            >
+              Export sanitized case (JSON)
+            </button>
+          </div>
+          <p className="case-actions-notice" data-testid="case-actions-notice">
+            {PRIVACY_EXPORT_NOTICE}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ case card
-function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: string | null; headingRef: React.RefObject<HTMLHeadingElement | null>; notify: (m: string) => void }) {
+function RunDetail({
+  run,
+  profile,
+  rules,
+  raw,
+  headingRef,
+  notify,
+  onOpenReceipt,
+}: {
+  run: WorkflowRun;
+  profile: Profile;
+  rules: CustomRule[];
+  raw: string | null;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  notify: (m: string) => void;
+  onOpenReceipt?: (seq: number) => void;
+}) {
+  const [openSop, setOpenSop] = useState<string | null>(null);
   const vaulted = run.withheld.reduce((n, w) => n + w.count, 0);
+  const progress = checklistProgress(run);
+  const history = decisionHistoryOf(run);
+  const hasClarifications = (run.clarifications?.length ?? 0) > 0;
+
   return (
     <article className="run card" aria-labelledby="run-heading" data-testid="run-detail" data-run={run.id} data-status={run.status}>
       <header className="run-head">
         <div className="run-head-top">
           <TurnChip run={run} />
           <span className="case-id mono">{run.id}</span>
-          <span className="case-receipt mono num">receipt #{run.receipt_seq}</span>
+          <div className="run-head-actions">
+            <button
+              type="button"
+              className="receipt-jump mono num"
+              onClick={() => onOpenReceipt?.(run.receipt_seq)}
+              title={`Open receipt #${run.receipt_seq} in Audit Ledger`}
+              data-testid="receipt-jump"
+            >
+              receipt #{run.receipt_seq}
+            </button>
+            <CaseActionsMenu run={run} notify={notify} />
+          </div>
         </div>
         <h2 id="run-heading" ref={headingRef} tabIndex={-1}>
           {run.title}
@@ -178,9 +564,23 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
           </header>
           <SanitizedText text={run.sanitized} withheld={run.withheld} testId="run-sanitized" />
           <footer className="pane-foot">
-            <span className="pill pill-hash mono" title={run.sanitized_sha256}>
-              sha256 {run.sanitized_sha256.slice(0, 16)}…
-            </span>
+            <button
+              type="button"
+              className="pill pill-hash pill-copy mono"
+              title={`Copy SHA-256 hash: ${run.sanitized_sha256}`}
+              onClick={() => void copyText(run.sanitized_sha256, 'SHA-256 hash', notify)}
+              data-testid="copy-sha256"
+            >
+              <span className="sr-only">Copy </span>sha256 {run.sanitized_sha256.slice(0, 12)}…
+            </button>
+            <button
+              type="button"
+              className="btn-inline-copy"
+              onClick={() => void copyText(run.sanitized, 'sanitized prompt', notify)}
+              data-testid="copy-sanitized"
+            >
+              Copy
+            </button>
             <span className={run.leaks === 0 ? 'pill pill-verified' : 'pill pill-blocked'} data-testid="run-leaks">
               <ShieldIcon aria-hidden="true" />
               {leakLabel(run.leaks)}
@@ -211,26 +611,69 @@ function RunDetail({ run, raw, headingRef, notify }: { run: WorkflowRun; raw: st
         </p>
       )}
 
-      {run.status === 'pending_human_approval' ? <DecisionForm run={run} notify={notify} /> : run.decision && <DecisionRecord d={run.decision} />}
+      {run.status === 'pending_human_approval' ? (
+        <>
+          <DecisionForm run={run} rules={rules} notify={notify} />
+          {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} />}
+          {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} />}
+        </>
+      ) : (
+        <>
+          {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} />}
+          {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} />}
+          {run.status === 'edits_requested' && <ClarifyForm run={run} rules={rules} notify={notify} />}
+          {run.status === 'finance_countersign' && <CountersignBar run={run} rules={rules} notify={notify} />}
+        </>
+      )}
 
       <div className="run-more">
-        <JudgmentBoundary />
+        <JudgmentBoundary profile={profile} />
 
         {run.checklist.length > 0 && (
           <section className="subcard" aria-labelledby="checklist-title">
-            <h3 id="checklist-title" className="subcard-title">
-              <SparkIcon aria-hidden="true" /> Draft checklist for human review
-            </h3>
+            <div className="subcard-head">
+              <h3 id="checklist-title" className="subcard-title">
+                <SparkIcon aria-hidden="true" /> Draft checklist for human review
+              </h3>
+              <span className="pill pill-quiet num checklist-progress" data-testid="checklist-progress">
+                COMPLETE {progress.completed}/{progress.total}
+              </span>
+            </div>
             <ol className="checklist">
-              {run.checklist.map((c) => (
-                <li key={c.id}>
-                  <span className="checklist-item">{c.item}</span>
-                  <span className="checklist-meta">
-                    <span className="cite mono">{c.sop_id}</span>
-                    <span className="checklist-owner">{c.owner}</span>
-                  </span>
-                </li>
-              ))}
+              {run.checklist.map((c) => {
+                const checked = !!run.checklist_checked?.[c.id];
+                const sopOpen = openSop === c.id;
+                return (
+                  <li key={c.id} className={checked ? 'checklist-row checklist-row-done' : 'checklist-row'}>
+                    <label className="checklist-check">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => void engine.toggleChecklistItem(run.id, c.id)}
+                        data-testid={`checklist-item-${c.id}`}
+                      />
+                      <span className="checklist-item">{c.item}</span>
+                    </label>
+                    <span className="checklist-meta">
+                      <button
+                        type="button"
+                        className="cite cite-btn mono"
+                        aria-expanded={sopOpen}
+                        onClick={() => setOpenSop((prev) => (prev === c.id ? null : c.id))}
+                        data-testid={`sop-toggle-${c.sop_id}`}
+                      >
+                        {c.sop_id}
+                      </button>
+                      <span className="checklist-owner">{c.owner}</span>
+                    </span>
+                    {sopOpen && (
+                      <p className="sop-note" data-testid="sop-context">
+                        <strong className="mono">{c.sop_id}</strong>: {SOP_CONTEXT[c.sop_id] ?? 'Standard operating procedure verified by human reviewer.'}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           </section>
         )}
@@ -269,7 +712,7 @@ const BOUNDARY = [
   ['Direct HRIS / payroll writes', 'Only an authorized person can change HR or payroll records.'],
 ];
 
-function JudgmentBoundary() {
+function JudgmentBoundary({ profile }: { profile: Profile }) {
   return (
     <section className="subcard boundary" aria-labelledby="boundary-title" data-testid="judgment-boundary">
       <h3 id="boundary-title" className="subcard-title">
@@ -289,7 +732,51 @@ function JudgmentBoundary() {
           </li>
         ))}
       </ul>
+      {(profile.ai_scope.length > 0 || profile.human_boundary.length > 0) && (
+        <details className="details scope-note" data-testid="profile-scope-note">
+          <summary>Profile scope for {profile.company_target}</summary>
+          <div className="scope-columns">
+            {profile.ai_scope.length > 0 && (
+              <div>
+                <p className="scope-label">AI may assist with</p>
+                <ul className="plain scope-list">
+                  {profile.ai_scope.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {profile.human_boundary.length > 0 && (
+              <div>
+                <p className="scope-label">Human approver owns</p>
+                <ul className="plain scope-list">
+                  {profile.human_boundary.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </details>
+      )}
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ live notes scan hint
+function NotesScanHint({ text, rules, testId = 'notes-scan-hint' }: { text: string; rules: CustomRule[]; testId?: string }) {
+  const { scan, error, pending } = useLiveScan(text, undefined, rules);
+  const withheld = scan?.result.withheld.reduce((n, w) => n + w.count, 0) ?? 0;
+  return (
+    <p className="notes-scan-hint muted small" aria-live="polite" data-testid={testId} data-pending={pending ? 'true' : 'false'}>
+      {error
+        ? error
+        : scan
+          ? withheld > 0
+            ? `PII firewall preview: ${withheld} ${withheld === 1 ? 'value' : 'values'} will be replaced by vault tokens · ${leakLabel(scan.result.leaks)}`
+            : `PII firewall preview: 0 sensitive values detected · ${leakLabel(scan.result.leaks)}`
+          : 'Scanning notes locally...'}
+    </p>
   );
 }
 
@@ -300,7 +787,7 @@ const DECISIONS: { v: HumanDecision['decision']; label: string; hint: string; to
   { v: 'reject', label: 'Block / Escalate', hint: 'Stop this case and record why', tone: 'block', Icon: EscalateIcon },
 ];
 
-function DecisionForm({ run, notify }: { run: WorkflowRun; notify: (m: string) => void }) {
+function DecisionForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void }) {
   const [decision, setDecision] = useState<HumanDecision['decision'] | ''>('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -358,63 +845,279 @@ function DecisionForm({ run, notify }: { run: WorkflowRun; notify: (m: string) =
           <span>Record decision</span>
         </button>
       </div>
+      {notes.trim().length > 0 && <NotesScanHint text={notes} rules={rules} />}
       <p role="alert" className="alert-slot">{err}</p>
     </form>
   );
 }
 
-function DecisionRecord({ d }: { d: HumanDecision }) {
+// ------------------------------------------------------------------ clarification & finance countersign
+function ClarificationThread({ clarifications, onOpenReceipt }: { clarifications: ClarificationEntry[]; onOpenReceipt?: (seq: number) => void }) {
+  return (
+    <section className="clarify-thread" aria-label="Clarification history" data-testid="clarification-thread">
+      <h3 className="section-label">
+        Clarification replies <span className="section-count num">{clarifications.length}</span>
+      </h3>
+      <ol className="clarify-list">
+        {clarifications.map((entry) => (
+          <li key={entry.id} className="clarify-item">
+            <div className="clarify-item-head">
+              <span className="clarify-actor">{entry.actor.replace(/_/g, ' ')}</span>
+              <time className="mono muted small" dateTime={entry.timestamp}>
+                {entry.timestamp.replace('T', ' ').replace('Z', '')}
+              </time>
+              <button
+                type="button"
+                className="receipt-jump mono num"
+                onClick={() => onOpenReceipt?.(entry.receipt_seq)}
+              >
+                receipt #{entry.receipt_seq}
+              </button>
+            </div>
+            <p className="clarify-body">{entry.message}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ClarifyForm({ run, rules, notify }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void }) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const inputId = `clarify-input-${run.id}`;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msg.trim()) {
+      setErr('Enter a clarification reply before resubmitting.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    try {
+      const updated = await engine.clarifyWorkflow(run.id, msg);
+      const last = updated.clarifications?.at(-1);
+      setMsg('');
+      notify(`Clarification submitted · receipt #${last?.receipt_seq ?? updated.receipt_seq} saved. Case returned for HRBP review.`);
+    } catch (ex) {
+      setErr((ex as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="clarify-box" onSubmit={submit} data-testid="clarify-form">
+      <div className="clarify-head">
+        <h3 className="subcard-title">
+          <ReturnIcon aria-hidden="true" /> Requester clarification
+        </h3>
+        <p className="muted small">
+          Private values in your reply are replaced with local vault tokens before returning this case to Elena Vance (HRBP Approver).
+        </p>
+      </div>
+      <label htmlFor={inputId} className="field-label">
+        Clarification reply <span className="field-hint">(scanned before storage)</span>
+      </label>
+      <textarea
+        id={inputId}
+        className="textarea"
+        rows={3}
+        placeholder="Add the requested context or policy detail..."
+        value={msg}
+        onInput={(e) => setMsg(e.currentTarget.value)}
+        onChange={() => undefined}
+        spellCheck={false}
+        autoComplete="off"
+        data-testid="clarify-input"
+      />
+      {msg.trim().length > 0 && <NotesScanHint text={msg} rules={rules} testId="clarify-scan-hint" />}
+      <div className="row-actions">
+        <button type="submit" className="btn btn-primary" disabled={busy || !msg.trim()} data-testid="clarify-submit">
+          Resubmit for HRBP review
+        </button>
+      </div>
+      <p role="alert" className="alert-slot">{err}</p>
+    </form>
+  );
+}
+
+function CountersignBar({ run, rules, notify }: { run: WorkflowRun; rules: CustomRule[]; notify: (m: string) => void }) {
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const inputId = `countersign-notes-${run.id}`;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      const updated = await engine.countersignWorkflow(run.id, notes);
+      setNotes('');
+      notify(`Finance countersign sealed · receipt #${updated.decision?.receipt_seq ?? updated.receipt_seq} saved.`);
+    } catch (ex) {
+      setErr((ex as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="countersign-bar" onSubmit={submit} data-testid="countersign-form">
+      <div className="countersign-head">
+        <h3 className="subcard-title">
+          <SealIcon aria-hidden="true" /> Finance countersign required
+        </h3>
+        <p className="muted small">
+          People Ops approved this case. Record Finance sign-off to seal the final SHA-256 audit receipt.
+        </p>
+      </div>
+      <div className="decision-commit">
+        <div className="decision-notes">
+          <label htmlFor={inputId} className="field-label">
+            Finance notes <span className="field-hint">(optional, scanned before storage)</span>
+          </label>
+          <textarea
+            id={inputId}
+            className="textarea"
+            rows={2}
+            placeholder="Cost center or payroll confirmation..."
+            value={notes}
+            onInput={(e) => setNotes(e.currentTarget.value)}
+            onChange={() => undefined}
+            spellCheck={false}
+            autoComplete="off"
+            data-testid="countersign-notes"
+          />
+        </div>
+        <button type="submit" className="btn btn-primary decision-submit" disabled={busy} data-testid="countersign-submit">
+          <SealIcon aria-hidden="true" />
+          <span>Finance Countersign &amp; Seal</span>
+        </button>
+      </div>
+      {notes.trim().length > 0 && <NotesScanHint text={notes} rules={rules} testId="countersign-scan-hint" />}
+      <p role="alert" className="alert-slot">{err}</p>
+    </form>
+  );
+}
+
+function DecisionRecord({ history, onOpenReceipt }: { history: HumanDecision[]; onOpenReceipt?: (seq: number) => void }) {
+  const d = history[history.length - 1];
+  const prior = history.slice(0, -1);
   const tone = d.decision === 'approve' ? 'done' : d.decision === 'reject' ? 'block' : 'you';
   return (
     <section className={`sealed sealed-${tone}`} aria-label="Sealed human decision">
       <span className="sealed-icon" aria-hidden="true">
         {d.decision === 'approve' ? <SealIcon /> : d.decision === 'reject' ? <EscalateIcon /> : <NoteIcon />}
       </span>
-      <dl className="facts sealed-facts" data-testid="decision-record">
-        <div>
-          <dt>Human decision</dt>
-          <dd data-testid="decision-value">{d.decision.replace('_', ' ')}</dd>
-        </div>
-        <div>
-          <dt>Reviewer role</dt>
-          <dd>{d.reviewer === 'hrbp_approver' ? 'Elena Vance · HRBP Approver (elena.vance@hrbp.invalid)' : d.reviewer.replace(/_/g, ' ')}</dd>
-        </div>
-        {d.notes && (
+      <div className="sealed-body">
+        <dl className="facts sealed-facts" data-testid="decision-record">
           <div>
-            <dt>Notes as stored</dt>
-            <dd>{d.notes}</dd>
+            <dt>Human decision</dt>
+            <dd data-testid="decision-value">{d.decision.replace('_', ' ')}</dd>
+          </div>
+          <div>
+            <dt>Reviewer role</dt>
+            <dd>{formatReviewer(d.reviewer)}</dd>
+          </div>
+          {d.notes && (
+            <div>
+              <dt>Notes as stored</dt>
+              <dd>{d.notes}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Receipt</dt>
+            <dd className="mono">
+              <button
+                type="button"
+                className="receipt-jump mono num"
+                onClick={() => onOpenReceipt?.(d.receipt_seq)}
+                title={`Open receipt #${d.receipt_seq} in Audit Ledger`}
+              >
+                #{d.receipt_seq} · {d.receipt_hash.slice(0, 24)}…
+              </button>
+            </dd>
+          </div>
+        </dl>
+        {prior.length > 0 && (
+          <div className="decision-history" data-testid="decision-history">
+            <p className="section-label">Earlier decisions ({prior.length})</p>
+            <ol className="decision-history-list">
+              {prior.map((item) => (
+                <li key={item.receipt_seq} className="decision-history-item">
+                  <strong>{item.decision.replace('_', ' ')}</strong>
+                  <span> · {formatReviewer(item.reviewer)}</span>
+                  {item.notes && <span> · {item.notes}</span>}
+                  <span> · </span>
+                  <button type="button" className="receipt-jump mono num" onClick={() => onOpenReceipt?.(item.receipt_seq)}>
+                    #{item.receipt_seq}
+                  </button>
+                </li>
+              ))}
+            </ol>
           </div>
         )}
-        <div>
-          <dt>Receipt</dt>
-          <dd className="mono">
-            #{d.receipt_seq} · {d.receipt_hash.slice(0, 24)}…
-          </dd>
-        </div>
-      </dl>
+      </div>
     </section>
   );
 }
 
 // ------------------------------------------------------------------ composer
-function Composer({ profile, snap, onRan, notify }: { profile: Profile; snap: Snapshot; onRan: (id: string) => void; notify: (m: string) => void }) {
-  const [title, setTitle] = useState(profile.sample_workflow_title);
-  const [text, setText] = useState(profile.sample_workflow_prompt);
+function Composer({
+  profile,
+  snap,
+  onRan,
+  notify,
+  handoffText,
+  onConsumeHandoff,
+  promptRef,
+}: {
+  profile: Profile;
+  snap: Snapshot;
+  onRan: (id: string) => void;
+  notify: (m: string) => void;
+  handoffText?: string | null;
+  onConsumeHandoff?: () => void;
+  promptRef: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  const [title, setTitle] = useState(handoffText ? 'Note sent to Workflow Desk' : profile.sample_workflow_title);
+  const [text, setText] = useState(handoffText ?? profile.sample_workflow_prompt);
+  const [role, setRole] = useState<RoleId>('people_ops');
   const [key, setKey] = useState(0);
   const [busy, setBusy] = useState(false);
+  const prevProfileRef = useRef(profile.id);
   const { scan, error, pending } = useLiveScan(text, undefined, snap.rules);
 
   useEffect(() => {
-    setTitle(profile.sample_workflow_title);
-    setText(profile.sample_workflow_prompt);
+    if (prevProfileRef.current !== profile.id) {
+      prevProfileRef.current = profile.id;
+      setTitle(profile.sample_workflow_title);
+      setText(profile.sample_workflow_prompt);
+      setKey((k) => k + 1);
+    }
+  }, [profile.id, profile.sample_workflow_title, profile.sample_workflow_prompt]);
+
+  useEffect(() => {
+    if (!handoffText) return;
+    setTitle('Note sent to Workflow Desk');
+    setText(handoffText);
     setKey((k) => k + 1);
-  }, [profile.sample_workflow_title, profile.sample_workflow_prompt]);
+    onConsumeHandoff?.();
+    window.setTimeout(() => {
+      promptRef.current?.scrollIntoView({ behavior: 'auto', block: 'center' });
+      promptRef.current?.focus();
+    }, 0);
+  }, [handoffText, onConsumeHandoff, promptRef]);
 
   const run = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await engine.runWorkflow(profile.id, title, text);
+      const r = await engine.runWorkflow(profile.id, title, text, role);
       onRan(r.id);
       notify(`Run ${r.id}: ${STATUS_LABEL[r.status]}. Receipt #${r.receipt_seq} appended.`);
     } catch (ex) {
@@ -433,13 +1136,37 @@ function Composer({ profile, snap, onRan, notify }: { profile: Profile; snap: Sn
         <p className="muted small">The firewall replaces private values with tokens before drafting. A person reviews each proposal.</p>
       </div>
       <div className="composer-grid">
-        <div>
-          <label htmlFor="wf-title" className="field-label">Title</label>
-          <input key={`t${key}`} id="wf-title" className="input" defaultValue={title} onInput={(e) => setTitle(e.currentTarget.value)} spellCheck={false} autoComplete="off" />
+        <div className="composer-meta-row">
+          <div>
+            <label htmlFor="wf-title" className="field-label">Title</label>
+            <input key={`t${key}`} id="wf-title" className="input" defaultValue={title} onInput={(e) => setTitle(e.currentTarget.value)} spellCheck={false} autoComplete="off" />
+          </div>
+          <div>
+            <label htmlFor="wf-role" className="field-label">Requester role</label>
+            <div className="select-wrap">
+              <select id="wf-role" className="select" value={role} onChange={(e) => setRole(e.target.value as RoleId)} data-testid="workflow-role">
+                {ROLES.map((r) => (
+                  <option key={r.id} value={r.id}>{r.label}</option>
+                ))}
+              </select>
+              <ChevronIcon className="select-chevron" />
+            </div>
+          </div>
         </div>
         <div className="composer-prompt">
           <label htmlFor="wf-prompt" className="field-label">HR request</label>
-          <textarea key={`p${key}`} id="wf-prompt" className="textarea" rows={4} defaultValue={text} onInput={(e) => setText(e.currentTarget.value)} spellCheck={false} autoComplete="off" data-testid="workflow-prompt" />
+          <textarea
+            ref={promptRef}
+            key={`p${key}`}
+            id="wf-prompt"
+            className="textarea"
+            rows={4}
+            defaultValue={text}
+            onInput={(e) => setText(e.currentTarget.value)}
+            spellCheck={false}
+            autoComplete="off"
+            data-testid="workflow-prompt"
+          />
         </div>
       </div>
       <div className="composer-foot">
