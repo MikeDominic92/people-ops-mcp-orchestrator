@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import { filterAndSortRuns, turnOf, TURN_LABEL, type QueueFilter, type QueueSort } from '../engine/selectors';
+import { filterAndSortRuns, formatRoleLabel, turnOf, TURN_LABEL, type QueueFilter, type QueueSort } from '../engine/selectors';
 import type { Turn, WorkflowRun } from '../engine/types';
+import type { DetailMode } from '../landing/preferences';
 import { ChevronIcon } from './Icons';
+import { renderNoWrapIds } from './Redaction';
 
 export type QueueTurnGroup = 'all' | 'you' | 'waiting' | 'closed';
 
@@ -69,10 +71,31 @@ interface Props {
   onTurnGroupChange: (next: QueueTurnGroup) => void;
   onClearFilters: () => void;
   onNewRequest?: () => void;
+  detailMode?: DetailMode;
 }
 
-function QueueRowItem({ run, selected, onOpen }: { run: WorkflowRun; selected: boolean; onOpen: (id: string) => void }) {
-  const vaulted = run.withheld.reduce((n, w) => n + w.count, 0);
+function QueueRowItem({
+  run,
+  selected,
+  onOpen,
+  detailMode,
+}: {
+  run: WorkflowRun;
+  selected: boolean;
+  onOpen: (id: string) => void;
+  detailMode: DetailMode;
+}) {
+  const plain = detailMode === 'less';
+  const count = run.withheld.reduce((n, w) => n + w.count, 0);
+  const roleLabel = formatRoleLabel(run.actor_role);
+  const countText =
+    count > 0
+      ? plain
+        ? `${count} hidden`
+        : `${count} tokenized`
+      : plain
+        ? 'No private values'
+        : 'No PII detected';
   return (
     <li>
       <button
@@ -86,11 +109,11 @@ function QueueRowItem({ run, selected, onOpen }: { run: WorkflowRun; selected: b
       >
         <span className="queue-row-top">
           <TurnChip run={run} />
-          <span className="queue-row-id mono">{run.id}</span>
+          {!plain && <span className="queue-row-id mono">{run.id}</span>}
         </span>
-        <span className="queue-row-title">{run.title}</span>
+        <span className="queue-row-title">{renderNoWrapIds(run.title)}</span>
         <span className="queue-row-meta">
-          {vaulted > 0 ? `${vaulted} ${vaulted === 1 ? 'value' : 'values'} vaulted` : 'No PII detected'} · {run.actor_role.replace(/_/g, ' ')}
+          {countText} · {roleLabel}
         </span>
       </button>
     </li>
@@ -107,6 +130,7 @@ export function TurnQueue({
   onTurnGroupChange,
   onClearFilters,
   onNewRequest,
+  detailMode = 'less',
 }: Props) {
   const sort = filter.sort ?? 'priority';
   const ordered = useMemo(() => applyQueueFilter(runs, filter, turnGroup), [runs, filter, turnGroup]);
@@ -256,7 +280,7 @@ export function TurnQueue({
               </h3>
               <ol className="queue-list">
                 {items.map((r) => (
-                  <QueueRowItem key={r.id} run={r} selected={selectedRunId === r.id} onOpen={onOpen} />
+                  <QueueRowItem key={r.id} run={r} selected={selectedRunId === r.id} onOpen={onOpen} detailMode={detailMode} />
                 ))}
               </ol>
             </section>
@@ -265,7 +289,7 @@ export function TurnQueue({
       ) : (
         <ol className="queue-list queue-list-flat">
           {ordered.map((r) => (
-            <QueueRowItem key={r.id} run={r} selected={selectedRunId === r.id} onOpen={onOpen} />
+            <QueueRowItem key={r.id} run={r} selected={selectedRunId === r.id} onOpen={onOpen} detailMode={detailMode} />
           ))}
         </ol>
       )}

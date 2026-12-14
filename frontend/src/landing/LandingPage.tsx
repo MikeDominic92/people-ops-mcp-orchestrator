@@ -34,13 +34,6 @@ function Navigation({ theme, onToggle }: { theme: Prefs['theme']; onToggle: () =
         </a>
         <a href="#overview" aria-current="page">Overview</a>
         <a href="/console" onClick={followRoute}>Live Demo <Arrow /></a>
-        <a href="#pitch" className="nav-pitch" aria-label="Watch 30s pitch">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.7" />
-            <path d="M10 7.5v9l6.5-4.5z" fill="currentColor" />
-          </svg>
-          <span>Watch 30s pitch</span>
-        </a>
         <button type="button" className="overview-theme" data-testid="theme-toggle" onClick={onToggle}
           aria-pressed={theme === 'dark'} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
           {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
@@ -60,7 +53,7 @@ function Hero({ theme }: { theme: Prefs['theme'] }) {
       <p className="hero-sub">Strip SSNs, salaries, card numbers, IBANs, and ADA notes on your device before AI ever sees a word.</p>
       <div className="hero-actions">
         <a href="/console" className="open-demo" onClick={followRoute} data-testid="open-demo">
-          Open Live Browser Demo (Zero Login) <Arrow />
+          Open Live Demo <Arrow />
         </a>
         <ElevatorPitchPlayer theme={theme} variant="modal" />
       </div>
@@ -251,15 +244,12 @@ export default function LandingPage() {
         <Hero theme={theme} />
         <PrivacyMirror text={text} onEdit={setText} scan={scan} />
         <p className="trust-strip" data-testid="trust-strip">
-          {detailMode === 'less' ? (
-            <>
-              <strong>Built by Michael Hoang</strong> · Private on-device redaction · Automatic SSN, card &amp; IBAN checks · Role-based AI tool controls · Tamper-evident approval proof
-            </>
-          ) : (
-            <>
-              <strong>Built by Michael Hoang</strong> · On-device WebCrypto · Luhn, Mod-97 &amp; Unicode confusable checks · Role-based Tool Permissions · Linked SHA-256 receipts
-            </>
-          )}
+          <strong className="trust-author">Built by Michael Hoang</strong>
+          <span className="trust-facts">
+            {detailMode === 'less'
+              ? 'On-device privacy shield · Automatic SSN, card & IBAN checks · Role-based AI tool controls · Tamper-evident approval proof'
+              : 'On-device WebCrypto · Luhn, Mod-97 & Unicode confusable checks · Role-based Tool Permissions · Linked SHA-256 receipts'}
+          </span>
         </p>
         <Pitch theme={theme} text={text} spans={scan?.spans ?? []} />
         <ProofLedger />

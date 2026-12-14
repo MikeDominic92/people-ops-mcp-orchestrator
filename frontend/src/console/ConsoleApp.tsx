@@ -472,6 +472,7 @@ export default function ConsoleApp() {
         onTurnGroupChange={handleTurnGroupChange}
         onClearFilters={handleClearQueueFilters}
         onNewRequest={handleFocusComposer}
+        detailMode={detailMode}
       />
       <Footer />
       <Scorecard open={scoreOpen} onClose={() => setScoreOpen(false)} />

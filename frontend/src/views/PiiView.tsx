@@ -321,7 +321,7 @@ function ExecutiveSummary({ scan, fault, limited, error, detailMode }: {
       <div className="card-head-row">
         <h2 id="summary-title" className="card-title"><ShieldIcon /> Executive Outcome Summary</h2>
         {result && !result.leaks && !limited
-          ? <span className="pill pill-verified">{plain ? 'Zero personal data sent to AI' : 'Zero raw PII sent to external AI'}</span>
+          ? <span className="pill pill-verified">No raw personal values sent</span>
           : <span className="pill">Local only · No external AI call</span>}
       </div>
       <div role="status" aria-atomic="true">
@@ -330,7 +330,7 @@ function ExecutiveSummary({ scan, fault, limited, error, detailMode }: {
             <p className="num">
               <strong>
                 {plain
-                  ? `${count} sensitive ${count === 1 ? 'detail' : 'details'} replaced locally`
+                  ? `${count} private ${count === 1 ? 'value' : 'values'} hidden locally`
                   : `${count} sensitive ${count === 1 ? 'span' : 'spans'} withheld locally`}
               </strong>
               {' · '}{leakLabel(result.leaks)}

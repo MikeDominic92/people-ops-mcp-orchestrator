@@ -262,7 +262,7 @@ test.describe('PII Firewall Lab: Live Fault Demo', () => {
     const summary = page.getByTestId('pii-executive-summary');
     await expect(summary).toBeVisible();
     await expect(summary).toHaveAccessibleName('Executive Outcome Summary');
-    await expect(summary).toContainText('Zero raw PII sent to external AI');
+    await expect(summary).toContainText('No raw personal values sent');
     await expect(summary.getByRole('status')).toContainText(/\b0 leaks after re-scan/);
 
     const { violations } = await new AxeBuilder({ page })
@@ -563,6 +563,7 @@ test('persistence: approve, reload, export, reset to seed, import, and refuse a 
   const afterReset = await page.evaluate(() => JSON.parse(localStorage.getItem('guardflow:v1:state') ?? '{}'));
   expect(afterReset).toMatchObject({ v: 1, seed: 20261207 });
 
+  await openUtility(page);
   await page.getByTestId('import-input').setInputFiles(exported);
   await expect(page.getByTestId('chain-count')).toHaveText('66');
   await page.locator(`[data-testid=queue-row][data-run="${runId}"]`).click();
@@ -662,8 +663,8 @@ test('live mutation fuzz: PII input, custom regex input, and workflow prompt sta
 
 test('people desk chrome: live lane pills, 3-stage pipeline, 50/50 redaction diff, decision bar above the fold', async ({ page }) => {
   await boot(page);
-  // Lane pills mirror the plain-English status sentence and open the first case in that lane.
-  for (const [lane, n] of [['you', 3], ['peer', 1], ['finance', 2], ['blocked', 1]] as const) {
+  // Lane pills reconcile 100% with total case count (3 + 1 + 2 + 1 + 2 = 9).
+  for (const [lane, n] of [['you', 3], ['peer', 1], ['finance', 2], ['blocked', 1], ['done', 2]] as const) {
     await expect(page.getByTestId(`lane-${lane}`)).toHaveAttribute('data-count', String(n));
   }
   await expect(page.getByTestId('badge-workflows')).toHaveText('3');
@@ -674,7 +675,8 @@ test('people desk chrome: live lane pills, 3-stage pipeline, 50/50 redaction dif
   await expect(page.getByTestId('run-detail')).toHaveAttribute('data-status', 'pending_human_approval');
   const stages = await page.getByTestId('pipeline-bar').locator('li').evaluateAll((els) => els.map((e) => e.getAttribute('data-state')));
   expect(stages).toEqual(['done', 'done', 'active']);
-  await expect(page.getByTestId('pipeline-bar')).toContainText('0.00% leak');
+  await expect(page.getByTestId('pipeline-bar')).toContainText('5 private values hidden');
+  await expect(page.getByTestId('pipeline-bar')).not.toContainText('0.00% leak');
   // Raw and sanitized panes sit side by side at 1440px, with chips on the raw note and token badges on the prompt.
   const [raw, clean] = await Promise.all([page.getByTestId('run-raw').boundingBox(), page.getByTestId('run-sanitized').boundingBox()]);
   expect(Math.abs(raw!.y - clean!.y)).toBeLessThan(40);
@@ -682,10 +684,12 @@ test('people desk chrome: live lane pills, 3-stage pipeline, 50/50 redaction dif
   expect(await page.getByTestId('run-raw').locator('mark.pii-chip').count()).toBeGreaterThan(0);
   expect(await page.getByTestId('run-sanitized').locator('.vault-token').count()).toBeGreaterThan(0);
   await expect(page.getByTestId('run-leaks')).toHaveText('0 leaks after re-scan');
-  // A reviewer can act without scrolling.
+  // A reviewer can act without scrolling; submit stays disabled until an action is selected.
+  await expect(page.getByTestId('decision-submit')).toBeDisabled();
   const submit = await page.getByTestId('decision-submit').boundingBox();
   expect(submit!.y + submit!.height).toBeLessThanOrEqual(900);
   await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Save Proof');
   await setDetailMode(page, 'more');
+  await expect(page.getByTestId('pipeline-bar')).toContainText('0.00% leak rate');
   await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Seal SHA-256 Receipt');
 });

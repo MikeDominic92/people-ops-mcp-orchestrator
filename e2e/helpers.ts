@@ -105,6 +105,7 @@ export async function settled(page: Page, verdict = 'pii-verdict', input = 'pii-
 
 export async function openUtility(page: Page) {
   const trigger = page.getByTestId('utility-trigger');
+  if ((await trigger.count()) === 0) await setDetailMode(page, 'more');
   if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
   await expect(page.getByTestId('utility-panel')).toBeVisible();
 }

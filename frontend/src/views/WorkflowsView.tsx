@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EgressList } from '../components/EgressList';
 import { BlockIcon, CheckIcon, ChevronIcon, ClockIcon, EscalateIcon, LockIcon, NoteIcon, ReturnIcon, SealIcon, ShieldIcon, SparkIcon, TokenIcon } from '../components/Icons';
-import { leakLabel, RedactedText, SanitizedText, WithheldBar } from '../components/Redaction';
+import { leakLabel, RedactedText, renderNoWrapIds, SanitizedText, WithheldBar } from '../components/Redaction';
 import { TurnChip } from '../components/TurnQueue';
 import { scanKey, useLiveScan } from '../hooks';
+import { verifyChain } from '../engine/ledger';
 import { ROLES } from '../engine/rbac';
-import { checklistProgress, decisionHistoryOf, queueOrder, STATUS_LABEL, TURN_LABEL, turnOf } from '../engine/selectors';
+import {
+  checklistProgress, decisionHistoryOf, formatApproverFor, formatRequester, formatRoleLabel,
+  queueOrder, STATUS_LABEL, TURN_LABEL, turnOf,
+} from '../engine/selectors';
 import { engine, rawFor, type DetailMode, type Snapshot } from '../engine/store';
-import type { ClarificationEntry, CustomRule, HumanDecision, Profile, RoleId, WorkflowRun } from '../engine/types';
+import type { ClarificationEntry, CustomRule, HumanDecision, Profile, Receipt, RoleId, SpanKind, WithheldClass, WorkflowRun } from '../engine/types';
 
 interface Props {
   snap: Snapshot;
@@ -158,10 +162,53 @@ function sanitizedCaseMarkdown(run: WorkflowRun): string {
   return lines.join('\n');
 }
 
+const PLAIN_CATEGORY_SHORT: Record<SpanKind, string> = {
+  ssn: 'SSN',
+  compensation: 'pay',
+  medical: 'medical',
+  email: 'email',
+  employee_id: 'employee ID',
+  pan: 'card',
+  iban: 'bank account',
+  phone: 'phone',
+  address: 'address',
+  custom: 'custom field',
+};
+
+function plainHiddenSummary(withheld: WithheldClass[]): string {
+  const total = withheld.reduce((n, w) => n + w.count, 0);
+  if (total === 0) return 'No private values detected in this note.';
+  const cats = withheld.map((w) => (w.kind === 'custom' ? (w.rule ?? 'custom rule').toLowerCase() : PLAIN_CATEGORY_SHORT[w.kind]));
+  return `${total} private ${total === 1 ? 'value' : 'values'} hidden: ${cats.join(', ')}`;
+}
+
+function plainDeskSubtitle(run: WorkflowRun | undefined, profile: Profile): string {
+  if (!run) return 'Private details hidden before AI drafting. Every decision stays with HR.';
+  const isOnboarding = profile.id === 'deepgram-people-ai-ops';
+  switch (run.status) {
+    case 'pending_human_approval':
+      return isOnboarding
+        ? 'Onboarding request: private details hidden, waiting for your approval.'
+        : 'HR request: private details hidden, waiting for your approval.';
+    case 'edits_requested':
+      return 'Private details hidden, waiting on Requester for clarification.';
+    case 'finance_countersign':
+      return 'People Ops approved this request. Waiting on Finance countersign.';
+    case 'approved':
+      return 'Human approval recorded locally with private details hidden.';
+    case 'rejected':
+      return 'Blocked by a human reviewer and saved locally.';
+    case 'blocked_policy':
+      return 'Blocked before AI access by safety policy.';
+    case 'no_ai_deterministic_rule':
+      return 'Answered locally by HR policy without using AI.';
+  }
+}
+
 function formatReviewer(reviewer: string): string {
   if (reviewer === 'hrbp_approver') return 'Elena Vance · HRBP Approver (elena.vance@hrbp.invalid)';
   if (reviewer === 'finance_approver') return 'Finance Approver';
-  return reviewer.replace(/_/g, ' ');
+  return formatRoleLabel(reviewer);
 }
 
 export function WorkflowsView({
@@ -208,7 +255,7 @@ export function WorkflowsView({
         <div>
           <p className="eyebrow">{profile.company_target} · Workflow Desk</p>
           <h1 id="desk-title">Workflow Desk</h1>
-          <p className="lead">{profile.tagline}</p>
+          <p className="lead">{plain ? plainDeskSubtitle(run, profile) : profile.tagline}</p>
         </div>
       </header>
 
@@ -227,7 +274,7 @@ export function WorkflowsView({
             >
               {ordered.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {TURN_LABEL[turnOf(r.status)]} · {r.title} ({r.id})
+                  {TURN_LABEL[turnOf(r.status)]} · {r.title}{plain ? '' : ` (${r.id})`}
                 </option>
               ))}
             </select>
@@ -242,6 +289,7 @@ export function WorkflowsView({
           run={run}
           profile={profile}
           rules={snap.rules}
+          receipts={snap.receipts}
           raw={rawFor(run, engine.session)}
           headingRef={heading}
           notify={notify}
@@ -322,9 +370,17 @@ function PipelineBar({ run, raw, detailMode }: { run: WorkflowRun; raw: string |
     },
     {
       title: plain ? 'Privacy shield' : 'PII firewall',
-      detail: blocked ? 'Prompt injection blocked before AI access' : `${vaulted} ${vaulted === 1 ? 'value' : 'values'} replaced by tokens · ${leakPct}% leak rate`,
+      detail: blocked
+        ? 'Prompt injection blocked before AI access'
+        : plain
+          ? `${vaulted} private ${vaulted === 1 ? 'value' : 'values'} hidden`
+          : (
+            <>
+              {vaulted} {vaulted === 1 ? 'value' : 'values'} tokenized · <span className="nowrap">{leakPct}% leak rate</span>
+            </>
+          ),
       state: blocked ? 'blocked' : 'done',
-      extra: !blocked && vaulted > 0 ? <WithheldBar withheld={run.withheld} width={132} /> : undefined,
+      extra: !plain && !blocked && vaulted > 0 ? <WithheldBar withheld={run.withheld} width={104} showLabel /> : undefined,
     },
     run.status === 'no_ai_deterministic_rule'
       ? { title: 'Local policy answer', detail: gateDetail, state: gate }
@@ -334,12 +390,15 @@ function PipelineBar({ run, raw, detailMode }: { run: WorkflowRun; raw: string |
     <ol className="pipeline-bar" aria-label="Privacy checks and approval steps" data-testid="pipeline-bar">
       {stages.map((s, i) => (
         <li key={s.title} className={`stage stage-${s.state}`} data-state={s.state}>
-          <StageIcon state={s.state} n={i + 1} />
-          <div className="stage-body">
+          <div className="stage-top">
+            <StageIcon state={s.state} n={i + 1} />
             <p className="stage-title">
               <span className="stage-n num" aria-hidden="true">{i + 1}.</span> {s.title}
               <span className="sr-only">, {STATE_WORD[s.state]}</span>
             </p>
+            {i < stages.length - 1 && <span className="stage-line" aria-hidden="true" />}
+          </div>
+          <div className="stage-body">
             <p className="stage-detail">{s.detail}</p>
             {s.extra}
           </div>
@@ -486,11 +545,107 @@ function CaseActionsMenu({ run, notify, detailMode }: { run: WorkflowRun; notify
   );
 }
 
+// ------------------------------------------------------------------ cryptographic proof strip (More details)
+function ReceiptProofStrip({
+  run,
+  receipts,
+  isPending,
+  onOpenReceipt,
+  notify,
+}: {
+  run: WorkflowRun;
+  receipts: Receipt[];
+  isPending: boolean;
+  onOpenReceipt?: (seq: number) => void;
+  notify: (m: string) => void;
+}) {
+  const activeSeq = run.decision?.receipt_seq ?? run.receipt_seq;
+  const entry = useMemo(() => receipts.find((r) => r.seq === activeSeq), [receipts, activeSeq]);
+  const [verifying, setVerifying] = useState(false);
+  const [verifiedText, setVerifiedText] = useState('');
+
+  useEffect(() => {
+    setVerifiedText('');
+  }, [run.id, activeSeq, receipts.length]);
+
+  const handleVerify = async () => {
+    setVerifying(true);
+    try {
+      const report = await verifyChain(receipts);
+      const msg = report.valid
+        ? `Verified: #${activeSeq} intact (${report.verified}/${report.total} chained)`
+        : `Chain mismatch at #${report.first_broken_seq}`;
+      setVerifiedText(msg);
+      notify(msg);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const hash = entry?.hash ?? run.decision?.receipt_hash ?? run.receipt_hash;
+  const prevHash = entry?.prev_hash ?? '';
+  const vaulted = run.withheld.reduce((n, w) => n + w.count, 0);
+  const payloadSummary = run.decision
+    ? `${run.id} · decision=${run.decision.decision} · sanitized_sha256=${run.sanitized_sha256.slice(0, 12)}…`
+    : `${run.id} · status=${run.status} · ${vaulted} tokenized · ${run.leaks} leaks`;
+
+  return (
+    <section className="receipt-proof-strip" aria-label="Cryptographic receipt proof" data-testid="run-receipt-proof">
+      <div className="receipt-proof-head">
+        <span className="receipt-proof-title">
+          {isPending ? `Pending draft #${activeSeq} (proposal entry, unapproved)` : `Sealed receipt #${activeSeq}`}
+        </span>
+        <div className="receipt-proof-actions">
+          {verifiedText && (
+            <span className="pill pill-verified num" data-testid="run-verify-status">
+              {verifiedText}
+            </span>
+          )}
+          <button
+            type="button"
+            className="btn btn-quiet btn-small"
+            disabled={verifying}
+            onClick={() => void handleVerify()}
+            data-testid="run-verify-receipt"
+          >
+            {verifying ? 'Verifying…' : 'Verify'}
+          </button>
+          {onOpenReceipt && (
+            <button
+              type="button"
+              className="btn btn-quiet btn-small"
+              onClick={() => onOpenReceipt(activeSeq)}
+              data-testid="run-open-ledger"
+            >
+              Ledger
+            </button>
+          )}
+        </div>
+      </div>
+      <dl className="receipt-proof-grid">
+        <div>
+          <dt>SHA-256</dt>
+          <dd className="mono hash-wrap" data-testid="run-proof-hash">{hash}</dd>
+        </div>
+        <div>
+          <dt>Prev hash</dt>
+          <dd className="mono hash-wrap" data-testid="run-proof-prev">{prevHash || '0'.repeat(64)}</dd>
+        </div>
+        <div>
+          <dt>Payload covered</dt>
+          <dd className="mono" data-testid="run-proof-payload">{payloadSummary}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 // ------------------------------------------------------------------ case card
 function RunDetail({
   run,
   profile,
   rules,
+  receipts,
   raw,
   headingRef,
   notify,
@@ -500,6 +655,7 @@ function RunDetail({
   run: WorkflowRun;
   profile: Profile;
   rules: CustomRule[];
+  receipts: Receipt[];
   raw: string | null;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   notify: (m: string) => void;
@@ -512,33 +668,54 @@ function RunDetail({
   const progress = checklistProgress(run);
   const history = decisionHistoryOf(run);
   const hasClarifications = (run.clarifications?.length ?? 0) > 0;
+  const isPending =
+    run.status === 'pending_human_approval' ||
+    run.status === 'edits_requested' ||
+    run.status === 'finance_countersign';
+  const activeSeq = run.decision?.receipt_seq ?? run.receipt_seq;
+  const badgeLabel = isPending
+    ? `Pending draft #${run.receipt_seq}`
+    : run.decision
+      ? plain
+        ? `Approved record #${activeSeq}`
+        : `Sealed receipt #${activeSeq}`
+      : plain
+        ? `Policy record #${run.receipt_seq}`
+        : `Receipt #${run.receipt_seq}`;
 
   return (
     <article className="run card" aria-labelledby="run-heading" data-testid="run-detail" data-run={run.id} data-status={run.status}>
       <header className="run-head">
         <div className="run-head-top">
           <TurnChip run={run} />
-          <span className="case-id mono">{run.id}</span>
+          {!plain && <span className="case-id mono">{run.id}</span>}
           <div className="run-head-actions">
             <button
               type="button"
               className="receipt-jump mono num"
-              onClick={() => onOpenReceipt?.(run.receipt_seq)}
-              title={plain ? `Open approval record #${run.receipt_seq}` : `Open receipt #${run.receipt_seq} in Audit Ledger`}
+              onClick={() => onOpenReceipt?.(activeSeq)}
+              title={
+                isPending
+                  ? `Open proposal entry #${run.receipt_seq} in ${plain ? 'Approval Proof' : 'Audit Ledger'}`
+                  : `Open receipt #${activeSeq} in ${plain ? 'Approval Proof' : 'Audit Ledger'}`
+              }
               data-testid="receipt-jump"
             >
-              {plain ? `record #${run.receipt_seq}` : `receipt #${run.receipt_seq}`}
+              {badgeLabel}
             </button>
             <CaseActionsMenu run={run} notify={notify} detailMode={detailMode} />
           </div>
         </div>
         <h2 id="run-heading" ref={headingRef} tabIndex={-1}>
-          {run.title}
+          {renderNoWrapIds(run.title)}
         </h2>
-        <p className="run-meta">
-          <span data-testid="run-status">{STATUS_LABEL[run.status]}</span>
+        <p className="run-meta" data-testid="run-sod-meta">
+          <span className="sr-only" data-testid="run-status">{STATUS_LABEL[run.status]}</span>
+          <span>Requester: <strong>{formatRequester(run.actor_role)}</strong></span>
           <span aria-hidden="true"> · </span>
-          <span>requested by {run.actor_role.replace(/_/g, ' ')}</span>
+          <span>Approver: <strong>{formatApproverFor(run.actor_role)}</strong></span>
+          <span aria-hidden="true"> · </span>
+          <span className="sod-rule-note">Self-approval blocked</span>
         </p>
       </header>
 
@@ -578,7 +755,7 @@ function RunDetail({
             <h3 id="pane-clean-title">
               {run.status === 'blocked_policy' || run.route ? 'Local copy' : plain ? 'Redacted copy for AI' : 'Sanitized prompt'}
             </h3>
-            {run.leaks === 0 && <span className="pill pill-verified">{plain ? 'Zero personal data sent' : 'Zero raw PII sent'}</span>}
+            {run.leaks === 0 && <span className="pill pill-verified" data-testid="no-raw-values-pill">No raw personal values sent</span>}
           </header>
           <SanitizedText text={run.sanitized} withheld={run.withheld} testId="run-sanitized" />
           <footer className="pane-foot">
@@ -609,12 +786,19 @@ function RunDetail({
         </section>
       </div>
 
-      <section className="withheld" aria-labelledby="withheld-title">
-        <h3 id="withheld-title" className="section-label">
-          Withheld from external AI <span className="section-count num">{vaulted}</span>
-        </h3>
-        <EgressList withheld={run.withheld} testId="run-egress" />
-      </section>
+      {plain ? (
+        <div className="withheld withheld-plain" data-testid="withheld-plain-summary">
+          <ShieldIcon aria-hidden="true" />
+          <span>{plainHiddenSummary(run.withheld)}</span>
+        </div>
+      ) : (
+        <section className="withheld" aria-labelledby="withheld-title">
+          <h3 id="withheld-title" className="section-label">
+            Withheld from external AI <span className="section-count num">{vaulted}</span>
+          </h3>
+          <EgressList withheld={run.withheld} testId="run-egress" />
+        </section>
+      )}
 
       {run.status === 'blocked_policy' && (
         <p className="banner banner-block" data-testid="run-blocked">
@@ -633,6 +817,15 @@ function RunDetail({
 
       {run.status === 'pending_human_approval' ? (
         <>
+          {!plain && (
+            <ReceiptProofStrip
+              run={run}
+              receipts={receipts}
+              isPending={isPending}
+              onOpenReceipt={onOpenReceipt}
+              notify={notify}
+            />
+          )}
           <DecisionForm run={run} rules={rules} notify={notify} detailMode={detailMode} />
           {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
           {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
@@ -640,6 +833,15 @@ function RunDetail({
       ) : (
         <>
           {history.length > 0 && <DecisionRecord history={history} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
+          {!plain && (
+            <ReceiptProofStrip
+              run={run}
+              receipts={receipts}
+              isPending={isPending}
+              onOpenReceipt={onOpenReceipt}
+              notify={notify}
+            />
+          )}
           {hasClarifications && <ClarificationThread clarifications={run.clarifications!} onOpenReceipt={onOpenReceipt} detailMode={detailMode} />}
           {run.status === 'edits_requested' && <ClarifyForm run={run} rules={rules} notify={notify} detailMode={detailMode} />}
           {run.status === 'finance_countersign' && <CountersignBar run={run} rules={rules} notify={notify} detailMode={detailMode} />}
@@ -656,7 +858,7 @@ function RunDetail({
                 <SparkIcon aria-hidden="true" /> Draft checklist for human review
               </h3>
               <span className="pill pill-quiet num checklist-progress" data-testid="checklist-progress">
-                COMPLETE {progress.completed}/{progress.total}
+                {progress.completed} of {progress.total} done
               </span>
             </div>
             <ol className="checklist">
@@ -737,7 +939,7 @@ function JudgmentBoundary({ profile, detailMode }: { profile: Profile; detailMod
   return (
     <section className="subcard boundary" aria-labelledby="boundary-title" data-testid="judgment-boundary">
       <h3 id="boundary-title" className="subcard-title">
-        <LockIcon aria-hidden="true" /> {plain ? 'Human-Only Decisions (EU AI Act Art. 14)' : 'EU AI Act Art. 14 Human Judgment Boundary'}
+        <LockIcon aria-hidden="true" /> {plain ? 'Human-Only Decisions' : 'EU AI Act Art. 14 Human Judgment Boundary'}
       </h3>
       <p className="muted small">AI can help draft a checklist. These decisions and changes stay with people.</p>
       <ul className="boundary-list">
@@ -748,7 +950,7 @@ function JudgmentBoundary({ profile, detailMode }: { profile: Profile; detailMod
               <span>AI: {action}</span>
             </button>
             <p id={`boundary-why-${i}`} className="boundary-why">
-              Human-oversight gate aligned with EU AI Act Art. 14 (Annex III HR systems). {why}
+              {plain ? why : `Human-oversight gate aligned with EU AI Act Art. 14 (Annex III HR systems). ${why}`}
             </p>
           </li>
         ))}
@@ -843,7 +1045,9 @@ function DecisionForm({ run, rules, notify, detailMode }: { run: WorkflowRun; ru
       <fieldset className="decision-set">
         <legend className="decision-legend">
           <span className="decision-legend-title">Your decision</span>
-          <span className="decision-legend-hint">One case at a time, signed by Elena Vance (HRBP Approver)</span>
+          <span className="decision-legend-hint">
+            One case at a time · Approver: {formatApproverFor(run.actor_role)} · Self-approval blocked
+          </span>
         </legend>
         <div className="decision-options">
           {DECISIONS.map(({ v, label, plainLabel, hint, tone, Icon }) => (
@@ -867,7 +1071,13 @@ function DecisionForm({ run, rules, notify, detailMode }: { run: WorkflowRun; ru
           </label>
           <textarea id="reviewer-notes" className="textarea" rows={2} placeholder="Notes..." value={notes} onInput={(e) => setNotes(e.currentTarget.value)} onChange={() => undefined} spellCheck={false} autoComplete="off" data-testid="reviewer-notes" />
         </div>
-        <button type="submit" className="btn btn-primary decision-submit" disabled={busy} data-testid="decision-submit">
+        <button
+          type="submit"
+          className="btn btn-primary decision-submit"
+          disabled={busy || !decision}
+          title={!decision ? 'Choose an action above to enable recording' : undefined}
+          data-testid="decision-submit"
+        >
           <SealIcon aria-hidden="true" />
           <span>Record decision</span>
         </button>
@@ -1170,8 +1380,8 @@ function Composer({
         <h2 id="composer-title">New HR request</h2>
         <p className="muted small">
           {plain
-            ? 'The privacy shield replaces private details with placeholders before drafting. A person reviews each proposal.'
-            : 'The firewall replaces private values with tokens before drafting. A person reviews each proposal.'}
+            ? 'The privacy shield hides private details before drafting. A person reviews each proposal.'
+            : 'The firewall tokenizes sensitive values before drafting. A person reviews each proposal.'}
         </p>
       </div>
       <div className="composer-grid">

@@ -20,6 +20,27 @@ export const categoryOf = (w: { kind: SpanKind; rule?: string }) => (w.kind === 
 
 export const leakLabel = (leaks: number) => `${leaks} ${leaks === 1 ? 'leak' : 'leaks'} after re-scan`;
 
+/** Prevent employee/case IDs like EMP-1042 or EMP-1077 from splitting across lines. */
+export function renderNoWrapIds(text: string): ReactNode {
+  const re = /\b(?:EMP|EID)-\d{3,6}\b/g;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push(
+      <span key={i++} className="nowrap">
+        {m[0]}
+      </span>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (!parts.length) return text;
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 /** Raw note with each detected value wrapped in a rounded semantic chip. */
 export function RedactedText({ text, spans, testId, label }: { text: string; spans: ScanSpan[]; testId: string; label: string }) {
   const parts: ReactNode[] = [];
@@ -81,10 +102,14 @@ export function SanitizedText({ text, withheld, testId, live = false }: { text: 
       parts.push(text.slice(last, m.index));
       const token = m[0];
       const w = kindOf.get(token)!;
+      const prevChar = m.index > 0 ? text.slice(m.index - 1, m.index) : '';
+      const nextChar = text.slice(m.index + token.length, m.index + token.length + 1);
+      const afterOpen = /^[([{"']$/.test(prevChar);
+      const beforePunct = /^[.,;:!?)\]]$/.test(nextChar);
       parts.push(
         <span
           key={i++}
-          className={`vault-token tone-${TONE[w.kind]}`}
+          className={`vault-token tone-${TONE[w.kind]}${afterOpen ? ' vault-token-open' : ''}${beforePunct ? ' vault-token-punct' : ''}`}
           title={`${categoryOf(w)} · Click to copy token. Keeps the original value private.`}
           data-copied={copied === token ? 'true' : undefined}
           onPointerUp={(e) => {
@@ -108,13 +133,13 @@ export function SanitizedText({ text, withheld, testId, live = false }: { text: 
 }
 
 /** SVG stacked share bar: one segment per withheld class, sized by count. */
-export function WithheldBar({ withheld, width = 160 }: { withheld: WithheldClass[]; width?: number }) {
+export function WithheldBar({ withheld, width = 160, showLabel = false }: { withheld: WithheldClass[]; width?: number; showLabel?: boolean }) {
   const total = withheld.reduce((n, w) => n + w.count, 0);
   const desc = total ? withheld.map((w) => `${w.count} ${categoryOf(w)}`).join(', ') : 'no sensitive values detected';
   const clip = useId();
   let x = 0;
-  return (
-    <svg className="share-bar" width={width} height="6" viewBox={`0 0 ${width} 6`} role="img" aria-label={`Withheld from external AI · ${desc}`}>
+  const svg = (
+    <svg className="share-bar" width={width} height="6" viewBox={`0 0 ${width} 6`} role="img" aria-label={`Category mix · ${desc}`}>
       <clipPath id={clip}>
         <rect x="0" y="0" width={width} height="6" rx="3" />
       </clipPath>
@@ -129,5 +154,12 @@ export function WithheldBar({ withheld, width = 160 }: { withheld: WithheldClass
         })}
       </g>
     </svg>
+  );
+  if (!showLabel) return svg;
+  return (
+    <span className="share-bar-wrap" title={`Category mix: ${desc}`}>
+      <span className="share-bar-label">Category mix</span>
+      {svg}
+    </span>
   );
 }

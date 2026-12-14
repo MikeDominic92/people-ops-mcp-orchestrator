@@ -52,7 +52,7 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
   const [time, setTime] = useState(0);
   const [error, setError] = useState('');
   const modal = variant === 'modal';
-  const current = PITCH_CHAPTERS.filter((chapter) => time >= chapter.startSec).at(-1);
+  const current = PITCH_CHAPTERS.filter((chapter) => time + 0.05 >= chapter.startSec).at(-1);
   const playLabel = playing ? 'Pause' : 'Play';
   const muteLabel = muted ? 'Unmute' : 'Mute';
 
@@ -178,7 +178,10 @@ export function ElevatorPitchPlayer({ theme = 'light', variant = 'inline', class
         }}
         onPause={() => setPlaying(false)}
         onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
-        onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+        onTimeUpdate={(event) => {
+          if (!event.currentTarget.seeking) setTime(event.currentTarget.currentTime);
+        }}
+        onSeeked={(event) => setTime(event.currentTarget.currentTime)}
         onError={() => setError('The video is unavailable. Read the transcript below.')}
         onClick={togglePlayback}
       >

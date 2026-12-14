@@ -8,11 +8,12 @@ import { UtilityPopover } from './UtilityPopover';
 
 export type LaneCounts = Record<Turn, number>;
 
-const LANES: { turn: Exclude<Turn, 'done'>; label: string; tone: string; hint: string }[] = [
+const LANES: { turn: Turn; label: string; tone: string; hint: string }[] = [
   { turn: 'you', label: 'Your turn', tone: 'you', hint: 'waiting for your review and decision' },
   { turn: 'peer', label: 'Requester', tone: 'peer', hint: 'waiting for clarification from the requester' },
   { turn: 'finance', label: 'Finance', tone: 'finance', hint: 'waiting for Finance approval' },
   { turn: 'blocked', label: 'Blocked', tone: 'blocked', hint: 'blocked by policy before external AI routing' },
+  { turn: 'done', label: 'Closed', tone: 'done', hint: 'completed or approved cases' },
 ];
 
 function SearchIcon() {
@@ -128,10 +129,10 @@ export function TurnStrip(p: Props) {
       </div>
       <button
         type="button"
-        className="btn btn-primary strip-cta"
+        className="btn btn-quiet strip-cta strip-cta-outline"
         onClick={p.onGolden}
         disabled={p.goldenBusy}
-        title="See how tokens keep a new hire’s Social Security number and salary private during drafting."
+        title="See how GuardFlow hides a new hire’s Social Security number and salary during drafting."
         data-testid="golden-cta"
       >
         <ShieldIcon aria-hidden="true" />
@@ -220,7 +221,9 @@ export function TurnStrip(p: Props) {
         >
           {p.theme === 'dark' ? <SunIcon /> : <MoonIcon />}
         </button>
-        <UtilityPopover onScorecard={p.onScorecard} onWalkthrough={p.onWalkthrough} onShortcuts={p.onShortcuts} notify={p.notify} />
+        {p.detailMode === 'more' && (
+          <UtilityPopover onScorecard={p.onScorecard} onWalkthrough={p.onWalkthrough} onShortcuts={p.onShortcuts} notify={p.notify} />
+        )}
       </div>
     </header>
   );

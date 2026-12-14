@@ -17,11 +17,39 @@ export function turnOf(status: RunStatus): Turn {
 
 export const TURN_LABEL: Record<Turn, string> = {
   you: 'Your turn',
-  peer: 'Waiting on requester',
+  peer: 'Waiting on Requester',
   finance: 'Waiting on Finance',
   blocked: 'Blocked by policy',
   done: 'Done',
 };
+
+export const ROLE_LABEL: Record<Role, string> = {
+  people_ops: 'People Ops',
+  hiring_manager: 'Hiring Manager',
+  employee_self_service: 'Employee Self-Service',
+  hrbp_approver: 'HRBP Approver',
+  audit_observer: 'Audit Observer',
+};
+
+const REQUESTER_BY_ROLE: Record<Role, string> = {
+  people_ops: 'Maya Patel (People Ops)',
+  hiring_manager: 'Devon Brooks (Hiring Manager)',
+  employee_self_service: 'Jordan Kim (Employee Self-Service)',
+  hrbp_approver: 'Elena Vance (HRBP)',
+  audit_observer: 'Samira Shah (Audit Observer)',
+};
+
+export function formatRoleLabel(role: string): string {
+  return ROLE_LABEL[role as Role] ?? role.replace(/_/g, ' ');
+}
+
+export function formatRequester(role: string): string {
+  return REQUESTER_BY_ROLE[role as Role] ?? formatRoleLabel(role);
+}
+
+export function formatApproverFor(role: string): string {
+  return role === 'hrbp_approver' ? 'Marcus Chen (HRBP Lead)' : 'Elena Vance (HRBP)';
+}
 
 export const STATUS_LABEL: Record<RunStatus, string> = {
   pending_human_approval: 'Waiting for your decision',

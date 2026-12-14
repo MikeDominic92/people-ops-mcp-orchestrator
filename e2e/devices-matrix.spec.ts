@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { boot, go, guard, openUtility, setTheme, settled, VIEW_KEYS } from './helpers';
+import { boot, go, guard, openUtility, setDetailMode, setTheme, settled, VIEW_KEYS } from './helpers';
 
 const VIEWPORTS = [
   [320, 728], [360, 800], [375, 812], [390, 844], [430, 932],
@@ -58,21 +58,28 @@ async function checkDecisionBar(page: Page) {
   const bar = await decision.boundingBox();
   expect.soft(bar!.y + bar!.height, 'Bottom of decision bar before scrolling').toBeLessThanOrEqual(900);
 
-  // The desk renders the withheld values as .egress-card items under "Withheld from external AI".
+  // In default Less details: plain single-line hidden summary sits cleanly above the decision bar.
+  await expect(page.getByTestId('withheld-plain-summary')).toBeVisible();
+  await expect(submit).toBeDisabled();
+
+  // In More details: full "Withheld from external AI" egress cards and receipt proof still sit cleanly without overlapping .decision.
+  await setDetailMode(page, 'more');
   const withheld = /\bWithheld from (?:the|external) AI\b/i;
   await expect(page.getByTestId('run-detail').getByRole('heading', { name: withheld })).toBeVisible();
   await expect(page.getByTestId('run-egress').getByRole('listitem').first()).toBeVisible();
+  const moreBar = await decision.boundingBox();
   const content = page.locator('.redaction-card, .egress-card, .withheld, .diff .pane')
     .or(page.getByText(withheld))
     .filter({ visible: true });
   // The composer below the case also mentions withheld values. Only intersecting boxes overlap.
-  const overlaps = await content.evaluateAll((elements, bar) => elements.flatMap((el) => {
+  const overlaps = await content.evaluateAll((elements, rect) => elements.flatMap((el) => {
     const { left, right, top, bottom } = el.getBoundingClientRect();
-    const width = Math.min(right, bar.x + bar.width) - Math.max(left, bar.x);
-    const height = Math.min(bottom, bar.y + bar.height) - Math.max(top, bar.y);
+    const width = Math.min(right, rect.x + rect.width) - Math.max(left, rect.x);
+    const height = Math.min(bottom, rect.y + rect.height) - Math.max(top, rect.y);
     return width > 0 && height > 0 ? [{ element: el.id || el.className, width, height }] : [];
-  }), bar!);
+  }), moreBar!);
   expect.soft(overlaps, 'Decision bar overlaps redaction or withheld content').toEqual([]);
+  await setDetailMode(page, 'less');
 }
 
 async function checkFaults(page: Page) {

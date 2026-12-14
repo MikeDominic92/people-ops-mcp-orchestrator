@@ -311,10 +311,10 @@ test('interactive draft checklist, SOP note, case-actions-btn popover, and click
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await boot(page);
 
-  // Interactive Draft Checklist toggle + COMPLETE X/Y rollup
+  // Interactive Draft Checklist toggle + "X of Y done" rollup
   const progress = page.getByTestId('checklist-progress');
   const initialProgress = (await progress.innerText()).trim();
-  const match = initialProgress.match(/^COMPLETE (\d+)\/(\d+)$/);
+  const match = initialProgress.match(/^(\d+) of (\d+) done$/);
   expect(match, `unexpected checklist progress "${initialProgress}"`).not.toBeNull();
   const total = Number(match![2]);
   expect(total).toBeGreaterThan(0);
@@ -322,12 +322,12 @@ test('interactive draft checklist, SOP note, case-actions-btn popover, and click
   const firstCheckbox = page.locator('[data-testid^="checklist-item-"]').first();
   await firstCheckbox.click();
   await expect(firstCheckbox).toBeChecked();
-  await expect(progress).toHaveText(`COMPLETE 1/${total}`);
+  await expect(progress).toHaveText(`1 of ${total} done`);
 
   // Persists across view switches
   await go(page, 'pii');
   await go(page, 'workflows');
-  await expect(progress).toHaveText(`COMPLETE 1/${total}`);
+  await expect(progress).toHaveText(`1 of ${total} done`);
 
   // Clickable SOP citation expands inline SOP note
   const firstSop = page.locator('[data-testid^="sop-toggle-"]').first();
@@ -653,6 +653,28 @@ test('Council Polish: Less details default, 1-click More details toggle, cross-r
   expect(lessRail).toEqual(['Search', 'Inbox', 'Desk', 'Redaction Rules', 'AI Tool Controls', 'Approval Proof', 'How It Works']);
   await expect(page.locator('label').filter({ has: page.getByTestId('decision-approve') })).toContainText('Approve & Save Proof');
   await expect(page.getByTestId('copy-sha256')).toHaveCount(0);
+  await expect(page.getByTestId('utility-trigger')).toHaveCount(0);
+  await expect(page.getByTestId('no-raw-values-pill')).toHaveText('No raw personal values sent');
+  await expect(page.getByTestId('run-sod-meta')).toContainText('Requester: Maya Patel (People Ops)');
+  await expect(page.getByTestId('run-sod-meta')).toContainText('Approver: Elena Vance (HRBP)');
+  await expect(page.getByTestId('run-sod-meta')).toContainText('Self-approval blocked');
+  await expect(page.getByTestId('receipt-jump')).toContainText('Pending draft #13');
+  await expect(page.getByTestId('withheld-plain-summary')).toContainText('5 private values hidden: SSN, pay, medical, email, employee ID');
+  await expect(page.getByTestId('judgment-boundary')).toContainText('Human-Only Decisions');
+  await expect(page.getByTestId('judgment-boundary')).not.toContainText('EU AI Act');
+  await expect(page.getByTestId('decision-submit')).toBeDisabled();
+  await page.getByTestId('decision-approve').check();
+  await expect(page.getByTestId('decision-submit')).toBeEnabled();
+
+  // More details: verify inline cryptographic proof strip + 1-click Verify action
+  await setDetailMode(page, 'more');
+  await expect(page.getByTestId('utility-trigger')).toBeVisible();
+  await expect(page.getByTestId('run-receipt-proof')).toBeVisible();
+  await expect(page.getByTestId('run-proof-hash')).toHaveText(/^[0-9a-f]{64}$/);
+  await expect(page.getByTestId('run-proof-prev')).toHaveText(/^[0-9a-f]{64}$/);
+  await page.getByTestId('run-verify-receipt').click();
+  await expect(page.getByTestId('run-verify-status')).toContainText('Verified: #13 intact');
+  await setDetailMode(page, 'less');
 
   // Collapsing rail restores top-right Search/Inbox icons on a single row with zero overflow
   await page.getByTestId('rail-collapse').click();

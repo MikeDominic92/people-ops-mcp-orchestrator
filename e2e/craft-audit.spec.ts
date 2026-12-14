@@ -115,6 +115,7 @@ for (const [w, h] of [[1440, 900], [390, 844]] as const) {
 
 test('open popover and dialogs pass axe and keep glass on chrome only', async ({ page }) => {
   await boot(page);
+  await setDetailMode(page, 'more');
   for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
     await page.getByTestId('utility-trigger').click();
@@ -156,6 +157,7 @@ test('font lock: Atkinson Hyperlegible Next body, Bricolage Grotesque headings, 
   const bodySize = await page.evaluate(() => parseFloat(getComputedStyle(document.body).fontSize));
   expect(bodySize).toBeGreaterThanOrEqual(14.5);
   expect(bodySize).toBeLessThanOrEqual(15);
+  await setDetailMode(page, 'more');
   const monoSize = await page.evaluate(() => getComputedStyle(document.querySelector('.token')!).fontSize);
   expect(monoSize).toBe('12.5px');
 });
@@ -208,6 +210,7 @@ test('anti-slop DOM, glass boundary, focus ring, and motion law', async ({ page 
   const reduced = await page.getByTestId('nav-mcp').evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(reduced.split(',')[0].trim()).toBe('0s');
   await page.emulateMedia({ reducedMotion: 'no-preference', contrast: 'more' });
+  await setDetailMode(page, 'more');
   await page.getByTestId('utility-trigger').click();
   await expect(page.getByTestId('utility-panel')).toBeVisible();
   expect(await page.getByTestId('utility-panel').evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');

@@ -135,6 +135,7 @@
 }
 
 .overview-theme {
+  margin-left: auto;
   justify-content: center;
   width: 36px;
   height: 36px;
@@ -204,16 +205,32 @@
 }
 
 .trust-strip {
-  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 16px;
   color: var(--muted);
   text-align: center;
   text-wrap: balance;
   font-size: 13.5px;
 }
 
-.trust-strip strong {
+.trust-strip .trust-author {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
   color: var(--ink);
-  font-weight: 650;
+  font: 660 13px/1.25 var(--font-heading);
+  letter-spacing: -0.01em;
+}
+
+.trust-strip .trust-facts {
+  color: var(--muted);
 }
 
 .hero-illustration {
@@ -478,13 +495,18 @@
 
 .mirror-panels .vault-token {
   white-space: nowrap;
-  padding: 2px 6px;
+  padding: 1px 5px;
   background: var(--mask);
   color: var(--teal);
   font: 600 13.5px var(--font-mono);
   box-decoration-break: clone;
   border-radius: var(--r-chip);
   box-shadow: none;
+}
+
+.mirror-panels .vault-token-punct {
+  padding-right: 4px;
+  margin-right: -1px;
 }
 
 .mirror-arrow {
@@ -1102,6 +1124,10 @@
     padding-inline: 0 4px;
     font-size: 20px;
     gap: 5px;
+  }
+
+  .overview-theme {
+    margin-left: 0;
   }
 
   .overview-brand svg {
